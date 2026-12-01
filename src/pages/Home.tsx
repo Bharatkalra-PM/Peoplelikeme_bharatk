@@ -5,8 +5,9 @@ import {
   PlannedVsActualChart,
   computePlanProgress,
 } from '../components/PlannedVsActualChart';
+import { InitialsAvatar } from '../components/InitialsAvatar';
 import { Month2OfferCard } from '../components/Month2OfferCard';
-import { Video, ArrowRight, Clock, X } from 'lucide-react';
+import { Video, ArrowRight, Clock, X, Compass } from 'lucide-react';
 
 export const Home: React.FC = () => {
   const {
@@ -25,7 +26,7 @@ export const Home: React.FC = () => {
     currentRhythm?.guide_slot || 'Wednesdays 6:30 PM'
   );
 
-  // Before matching: single focused "Choose your Career Guide" card
+  // Before matching: clean illustrated "Choose your Career Guide" card
   if (!currentRhythm && (!activeRequest || activeRequest.status !== 'pending')) {
     return (
       <div className="max-w-xl mx-auto py-8 space-y-6">
@@ -38,18 +39,21 @@ export const Home: React.FC = () => {
           data-testid="next-step-choose-guide-card"
           className="bg-surface border border-border rounded-[12px] p-6 space-y-5"
         >
-          <div className="space-y-2">
+          <div className="w-12 h-12 rounded-[12px] bg-primary-soft text-primary flex items-center justify-center">
+            <Compass className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
             <h2 className="text-[20px] font-semibold text-ink">
               Choose your Career Guide
             </h2>
             <p className="text-[16px] text-muted">
-              We matched your profile with approved Career Guides who have already made the move you are working toward.
+              Meet approved Career Guides who already made the move you are working toward.
             </p>
           </div>
 
           <Link
             to="/guides"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[12px] bg-primary text-white dark:text-[#0F0E14] text-[16px] font-semibold"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[12px] bg-primary text-white text-[16px] font-semibold"
           >
             <span>Choose your Career Guide</span>
             <ArrowRight className="w-5 h-5" />
@@ -78,7 +82,7 @@ export const Home: React.FC = () => {
           </p>
           <Link
             to="/request-sent"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-primary text-white dark:text-[#0F0E14] text-[14px] font-semibold"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-primary text-white text-[14px] font-semibold"
           >
             <span>View request status</span>
             <ArrowRight className="w-5 h-5" />
@@ -130,14 +134,37 @@ export const Home: React.FC = () => {
       className="max-w-xl mx-auto space-y-6"
       data-testid="layer1-home-dashboard"
     >
-      {/* BLOCK 1: Header ("Week N of 4" + Status Badge: On track, 1 behind, Behind, or Ahead) */}
+      {/* BLOCK 1: Header ("Week N of 4" + Status Badge) */}
       <header
         data-testid="home-block-header"
         className="flex items-center justify-between gap-4 pb-4 border-b border-border"
       >
-        <h1 className="text-[28px] font-semibold text-ink">
-          Week {currentWeek} of 4
-        </h1>
+        <div className="flex items-center gap-3">
+          {/* Minimal 4-segment circular progress ring */}
+          <svg viewBox="0 0 36 36" className="w-9 h-9 shrink-0 -rotate-90" aria-hidden="true">
+            <circle
+              cx="18"
+              cy="18"
+              r="14"
+              fill="none"
+              stroke="var(--color-border)"
+              strokeWidth="3.5"
+            />
+            <circle
+              cx="18"
+              cy="18"
+              r="14"
+              fill="none"
+              stroke="var(--color-primary)"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeDasharray={`${(currentWeek / 4) * 88} 88`}
+            />
+          </svg>
+          <h1 className="text-[28px] font-semibold text-ink">
+            Week {currentWeek} of 4
+          </h1>
+        </div>
 
         {hasFinalisedPlan && (
           <span
@@ -161,41 +188,53 @@ export const Home: React.FC = () => {
         ) : (
           <div
             data-testid="day-one-plan-empty-state"
-            className="bg-surface border border-border rounded-[12px] p-5 text-[16px] text-muted"
+            className="bg-surface border border-border rounded-[12px] p-6 flex items-center gap-4"
           >
-            Your plan appears after your first call with your Career Guide.
+            <div className="w-11 h-11 rounded-[12px] bg-primary-soft text-primary flex items-center justify-center shrink-0">
+              <Compass className="w-5 h-5" />
+            </div>
+            <p className="text-[16px] text-muted">
+              Your plan appears after your first call with your Career Guide.
+            </p>
           </div>
         )}
       </section>
 
-      {/* BLOCK 3: Next Call Card (Guide's name, date & time, Join active 10m before, and Reschedule) */}
+      {/* BLOCK 3: Next Call Card with Guide Portrait */}
       {nextSession && (
         <section
           data-testid="home-block-next-call"
           className="bg-surface border border-border rounded-[12px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
-          <div className="space-y-1">
-            <p className="text-[16px] font-semibold text-ink">
-              Next call with {matchedGuide.first_name} {matchedGuide.last_initial}
-            </p>
-            <p className="text-[14px] text-muted">
-              {currentRhythm?.guide_slot ||
-                new Date(nextSession.starts_at).toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  month: 'short',
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                })}{' '}
-              · 30 min
-            </p>
+          <div className="flex items-center gap-3.5 min-w-0">
+            <InitialsAvatar
+              firstName={matchedGuide.first_name}
+              lastInitial={matchedGuide.last_initial}
+              size="lg"
+            />
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-[16px] font-semibold text-ink truncate">
+                Next call with {matchedGuide.first_name} {matchedGuide.last_initial}
+              </p>
+              <p className="text-[14px] text-muted truncate">
+                {currentRhythm?.guide_slot ||
+                  new Date(nextSession.starts_at).toLocaleDateString('en-US', {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}{' '}
+                · 30 min
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowRescheduleModal(true)}
-              className="px-4 py-2 rounded-[12px] border border-border bg-bg hover:bg-surface text-[14px] font-medium text-ink"
+              className="px-3.5 py-2 rounded-[12px] border border-border bg-bg hover:bg-surface text-[14px] font-medium text-ink cursor-pointer"
             >
               Reschedule
             </button>
@@ -231,7 +270,7 @@ export const Home: React.FC = () => {
         <Link
           to={`/plan?week=${currentWeek}`}
           data-testid="home-update-goals-btn"
-          className="w-full py-3.5 px-6 rounded-[12px] bg-primary text-white dark:text-[#0F0E14] text-[16px] font-semibold flex items-center justify-center gap-2 transition-opacity hover:opacity-95"
+          className="w-full py-3.5 px-6 rounded-[12px] bg-primary text-white text-[16px] font-semibold flex items-center justify-center gap-2 transition-opacity hover:opacity-95"
         >
           <span>Update this week&apos;s goals</span>
           <ArrowRight className="w-5 h-5" />
@@ -275,14 +314,14 @@ export const Home: React.FC = () => {
 
       {/* Reschedule Modal */}
       {showRescheduleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40">
           <div className="w-full max-w-md bg-bg border border-border rounded-[12px] p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <h3 className="text-[20px] font-semibold text-ink">Reschedule weekly call</h3>
               <button
                 type="button"
                 onClick={() => setShowRescheduleModal(false)}
-                className="p-1 text-muted hover:text-ink"
+                className="p-1 text-muted hover:text-ink cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -304,13 +343,13 @@ export const Home: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowRescheduleModal(false)}
-                  className="px-4 py-2 rounded-[12px] border border-border text-ink"
+                  className="px-4 py-2 rounded-[12px] border border-border text-ink cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-[12px] bg-primary text-white dark:text-[#0F0E14] font-semibold"
+                  className="px-5 py-2 rounded-[12px] bg-primary text-white font-semibold cursor-pointer"
                 >
                   Save new time
                 </button>
