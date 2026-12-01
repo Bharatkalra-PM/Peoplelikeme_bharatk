@@ -160,7 +160,7 @@ export const Navigation: React.FC<{ children: React.ReactNode }> = ({ children }
           </div>
         </header>
 
-        <div className="flex-1 w-full max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
+        <div className="flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
           {children}
         </div>
       </main>
