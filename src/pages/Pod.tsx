@@ -28,7 +28,7 @@ interface RichPodMemberDetails {
   from_company_type: string;
   current_focus: string;
   superpower: string;
-  weekly_goals: { text: string; status: 'done' | 'partly' | 'not_yet' }[];
+  weekly_goals: { text: string; status: 'done_reviewed' | 'done' | 'partly' | 'not_yet' }[];
 }
 
 const DEFAULT_MEMBER_PROFILES: Record<string, RichPodMemberDetails> = {

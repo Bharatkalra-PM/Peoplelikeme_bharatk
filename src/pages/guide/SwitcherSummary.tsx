@@ -3,6 +3,11 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { InitialsAvatar } from '../../components/InitialsAvatar';
 import { PlannedVsActualChart } from '../../components/PlannedVsActualChart';
+import {
+  getStatusMeta,
+  resolveMilestoneStatus,
+  resolveGoalStatus,
+} from '../../components/ItemDetailModal';
 import { formatMoveLine } from '../../lib/matching';
 import {
   ArrowLeft,
@@ -19,6 +24,8 @@ import {
   Check,
   Edit3,
   MessageSquarePlus,
+  ShieldCheck,
+  Clock,
 } from 'lucide-react';
 
 export const SwitcherSummary: React.FC = () => {
@@ -32,10 +39,12 @@ export const SwitcherSummary: React.FC = () => {
     sprintPlan,
     addMilestone,
     updateMilestone,
+    setMilestoneStatus,
     removeMilestone,
     reorderMilestone,
     finaliseSprintPlan,
     suggestWeeklyGoal,
+    updateGoalStatus,
     nextCallAgendaItems,
   } = useApp();
 
@@ -260,13 +269,32 @@ export const SwitcherSummary: React.FC = () => {
                 ) : (
                   <>
                     <div className="space-y-0.5">
-                      <span className="text-sm font-medium text-primary">
-                        Target: Week {Math.min(4, m.week ?? 1)} of 4
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium text-primary">
+                          Target: Week {Math.min(4, m.week ?? 1)} of 4
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full border text-sm font-medium ${
+                            getStatusMeta(resolveMilestoneStatus(m)).pillClasses
+                          }`}
+                        >
+                          {getStatusMeta(resolveMilestoneStatus(m)).badge}
+                        </span>
+                      </div>
                       <p className="text-sm font-medium text-ink">{m.title}</p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                      {resolveMilestoneStatus(m) === 'done' && (
+                        <button
+                          type="button"
+                          onClick={() => setMilestoneStatus(m.id, 'done_reviewed')}
+                          className="px-3 py-1 rounded-lg bg-primary-soft border border-primary text-primary text-sm font-medium flex items-center gap-1 cursor-pointer"
+                        >
+                          <ShieldCheck className="w-4 h-4" />
+                          <span>Mark Reviewed</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={idx === 0}
@@ -387,26 +415,47 @@ export const SwitcherSummary: React.FC = () => {
             Career Changer&apos;s Active Weekly Goals
           </h2>
           <div className="space-y-2">
-            {goals.map((g) => (
-              <div
-                key={g.id}
-                className="p-3.5 rounded-xl bg-bg border border-border flex items-center justify-between text-sm"
-              >
-                <div className="flex items-center gap-2.5">
-                  {g.status === 'done' ? (
-                    <CheckCircle className="w-4 h-4 text-success" />
-                  ) : g.status === 'partly' ? (
-                    <span className="w-4 h-4 rounded-full border-2 border-warning flex items-center justify-center">
-                      <span className="w-1.5 h-1.5 rounded-full bg-warning" />
+            {goals.map((g) => {
+              const gStatus = resolveGoalStatus(g);
+              const meta = getStatusMeta(gStatus);
+              return (
+                <div
+                  key={g.id}
+                  className="p-3.5 rounded-xl bg-bg border border-border flex items-center justify-between gap-3 flex-wrap text-sm"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {gStatus === 'done_reviewed' ? (
+                      <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                    ) : gStatus === 'done' ? (
+                      <CheckCircle className="w-4 h-4 text-success shrink-0" />
+                    ) : gStatus === 'partly' ? (
+                      <Clock className="w-4 h-4 text-warning shrink-0" />
+                    ) : (
+                      <Circle className="w-4 h-4 text-muted shrink-0" />
+                    )}
+                    <div>
+                      <span className="font-medium text-ink block">{g.text}</span>
+                      <span className="text-muted">{meta.shortMeaning}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2.5 py-0.5 rounded-full border font-medium ${meta.pillClasses}`}>
+                      {meta.badge}
                     </span>
-                  ) : (
-                    <Circle className="w-4 h-4 text-muted" />
-                  )}
-                  <span className="font-medium text-ink">{g.text}</span>
+                    {gStatus === 'done' && (
+                      <button
+                        type="button"
+                        onClick={() => updateGoalStatus(g.id, 'done_reviewed')}
+                        className="px-3 py-1 rounded-lg bg-primary-soft border border-primary text-primary font-medium flex items-center gap-1 cursor-pointer"
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>Mark Reviewed</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <span className="text-sm text-muted capitalize">{g.status.replace('_', ' ')}</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 

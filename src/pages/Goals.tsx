@@ -2,8 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { isPodsEnabled } from '../lib/pilotConfig';
-import { ItemDetailModal, Layer3DetailItem } from '../components/ItemDetailModal';
-import { Goal } from '../types';
+import {
+  ItemDetailModal,
+  Layer3DetailItem,
+  getStatusMeta,
+  resolveGoalStatus,
+} from '../components/ItemDetailModal';
+import { Goal, GoalStatus } from '../types';
 import {
   CheckCircle,
   Circle,
@@ -13,6 +18,10 @@ import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
+  ShieldCheck,
+  Clock,
+  Flag,
+  CheckSquare,
 } from 'lucide-react';
 
 export const Goals: React.FC = () => {
@@ -29,22 +38,22 @@ export const Goals: React.FC = () => {
     askGuideAboutItem,
   } = useApp();
 
+  const navigate = useNavigate();
+  const podsEnabled = isPodsEnabled();
+  const currentWeek = Math.min(4, Math.max(1, currentRhythm?.week || 1));
+
   const matchedGuide =
     guidesList.find((g) => g.profile.id === currentRhythm?.guide_id)?.profile ||
     guidesList[0].profile;
   const guideFullName = `${matchedGuide.first_name} ${matchedGuide.last_initial}`;
 
-  const navigate = useNavigate();
-  const podsEnabled = isPodsEnabled();
-  const currentWeek = Math.min(4, Math.max(1, currentRhythm?.week || 1));
-
   const [isEditing, setIsEditing] = useState(goals.length === 0);
   const [goalTexts, setGoalTexts] = useState<string[]>(() => {
-    if (goals.length > 0) return goals.map((g) => g.text);
+    if (goals.length > 0) return goals.slice(0, 3).map((g) => g.text);
     return [
       'Confirm the first Career Guide conversation',
-      'Set this week’s goals',
-      'Draft 3 transferable impact stories from current role',
+      'Rewrite top 4 CV bullets into target role format',
+      'Send 5 warm outreach notes',
     ];
   });
   const [sharedWinId, setSharedWinId] = useState<string | null>(null);
@@ -77,20 +86,23 @@ export const Goals: React.FC = () => {
     setTimeout(() => setSharedWinId(null), 2000);
   };
 
+  const selectedGoalStatus: GoalStatus = selectedGoal
+    ? resolveGoalStatus(selectedGoal)
+    : 'not_yet';
+  const selectedGoalMeta = getStatusMeta(selectedGoalStatus);
+
   const detailItem: Layer3DetailItem | null = selectedGoal
     ? {
         id: selectedGoal.id,
         kind: 'goal',
         title: selectedGoal.text,
-        description: selectedGoal.description || 'Weekly focus goal agreed for your 4-week pilot.',
+        description:
+          selectedGoal.description ||
+          'Weekly action step you commit to this week to reach your 4-week milestones.',
         targetWeek: selectedGoal.week_number || currentWeek,
-        isDone: selectedGoal.status === 'done',
-        statusLabel:
-          selectedGoal.status === 'done'
-            ? 'Done'
-            : selectedGoal.status === 'partly'
-            ? 'Partly done'
-            : 'Not yet',
+        status: selectedGoalStatus,
+        isDone: selectedGoalStatus === 'done' || selectedGoalStatus === 'done_reviewed',
+        statusLabel: selectedGoalMeta.badge,
         guideNote: selectedGoal.guide_note,
         statusHistory: selectedGoal.status_history || [],
       }
@@ -108,25 +120,63 @@ export const Goals: React.FC = () => {
             <span>Back to Home</span>
           </Link>
           <h1 className="text-[28px] leading-tight font-semibold text-ink">
-            Week {currentWeek} of 4 Goals
+            Weekly Goals (Your Action Steps)
           </h1>
           <p className="text-sm text-muted mt-0.5">
-            Tap a goal for notes and history, or update its status below.
+            Week {currentWeek} of 4 · Concrete tasks you work on this week toward your Career Guide milestones.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (!isEditing && goals.length > 0) {
-              setGoalTexts(goals.map((g) => g.text));
-            }
-            setIsEditing(!isEditing);
-          }}
-          className="self-start sm:self-auto px-4 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink cursor-pointer"
-        >
-          {isEditing ? 'Cancel edit' : 'Edit goal text'}
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <Link
+            to="/plan"
+            className="px-3.5 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink flex items-center gap-1.5"
+          >
+            <Flag className="w-4 h-4 text-primary" />
+            <span>View Milestones</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              if (!isEditing && goals.length > 0) {
+                setGoalTexts(goals.slice(0, 3).map((g) => g.text));
+              }
+              setIsEditing(!isEditing);
+            }}
+            className="px-4 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink cursor-pointer"
+          >
+            {isEditing ? 'Cancel edit' : 'Edit goal text'}
+          </button>
+        </div>
+      </div>
+
+      {/* Upfront Clarity Strip: Weekly Goals vs Milestones + Status Definitions */}
+      <div className="bg-surface border border-border rounded-xl p-5 space-y-3 text-sm">
+        <div className="flex items-start gap-2.5">
+          <CheckSquare className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+          <p className="text-muted leading-relaxed">
+            <strong className="text-ink">Weekly Goals vs. Milestones:</strong> Weekly goals are the small action steps <strong className="text-ink">you execute each week</strong>; Milestones are the bigger 4-week outcome checkpoints <strong className="text-ink">set with {guideFullName}</strong>.
+          </p>
+        </div>
+
+        <div className="pt-3 border-t border-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="flex items-center gap-2">
+            <Circle className="w-4 h-4 text-muted shrink-0" />
+            <span><strong className="text-ink">Not yet:</strong> Yet to start</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Clock className="w-4 h-4 text-warning shrink-0" />
+            <span><strong className="text-ink">Partially done:</strong> Started · In progress</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 text-success shrink-0" />
+            <span><strong className="text-ink">Done (by you):</strong> Awaiting guide review</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+            <span><strong className="text-ink">Done &amp; reviewed:</strong> Reviewed by guide</span>
+          </div>
+        </div>
       </div>
 
       {confirmedBanner && (
@@ -151,7 +201,7 @@ export const Goals: React.FC = () => {
         >
           <div className="flex items-center gap-2 text-sm font-medium text-primary">
             <Sparkles className="w-4 h-4" />
-            <span>Suggested by your Career Guide</span>
+            <span>Suggested by {guideFullName}</span>
           </div>
 
           <div className="space-y-2.5">
@@ -223,10 +273,10 @@ export const Goals: React.FC = () => {
           className="bg-surface border border-border rounded-xl p-6 space-y-4"
         >
           <h2 className="text-base font-semibold text-ink">
-            Set your 2 to 3 goals for this week
+            Set your 2 to 3 action goals for Week {currentWeek}
           </h2>
           <p className="text-sm text-muted">
-            Visible to your Career Guide for weekly accountability.
+            Visible to {guideFullName} for weekly review.
           </p>
 
           <div className="space-y-3 pt-2">
@@ -243,13 +293,7 @@ export const Goals: React.FC = () => {
                     next[idx] = e.target.value;
                     setGoalTexts(next);
                   }}
-                  placeholder={
-                    idx === 0
-                      ? 'e.g. Confirm the first Career Guide conversation'
-                      : idx === 1
-                      ? 'e.g. Set this week’s goals'
-                      : 'e.g. Draft 3 transferable impact stories'
-                  }
+                  placeholder="e.g. Rewrite top 4 CV bullets into product outcome format"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-bg text-ink text-sm"
                 />
               </div>
@@ -278,88 +322,113 @@ export const Goals: React.FC = () => {
         <div className="bg-surface border border-border rounded-xl p-6 space-y-5">
           <div className="space-y-3">
             {goals.map((goal) => {
-              const isDone = goal.status === 'done';
-              const isPartly = goal.status === 'partly';
+              const gStatus = resolveGoalStatus(goal);
+              const meta = getStatusMeta(gStatus);
+              const isReviewed = gStatus === 'done_reviewed';
+              const isDoneByUser = gStatus === 'done';
+              const isPartly = gStatus === 'partly';
 
               return (
                 <div
                   key={goal.id}
-                  className="p-4 rounded-xl border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-bg"
+                  className="p-4 rounded-xl border border-border flex flex-col gap-3 bg-bg"
                 >
                   <button
                     type="button"
                     onClick={() => setSelectedGoal(goal)}
-                    className="flex items-center gap-3 text-left flex-1 cursor-pointer group"
+                    className="flex items-start justify-between gap-3 text-left w-full cursor-pointer group"
                   >
-                    {isDone ? (
-                      <CheckCircle className="w-5 h-5 text-success shrink-0" />
-                    ) : isPartly ? (
-                      <span className="w-5 h-5 rounded-full border-2 border-warning flex items-center justify-center shrink-0">
-                        <span className="w-2 h-2 rounded-full bg-warning" />
-                      </span>
-                    ) : (
-                      <Circle className="w-5 h-5 text-muted shrink-0" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <span className="text-base font-medium text-ink group-hover:text-primary transition-colors block">
-                        {goal.text}
-                      </span>
-                      {goal.guide_note && (
-                        <span className="text-sm text-muted truncate block">
-                          Guide note: {goal.guide_note}
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="mt-0.5">
+                        {isReviewed ? (
+                          <ShieldCheck className="w-5 h-5 text-primary shrink-0" />
+                        ) : isDoneByUser ? (
+                          <CheckCircle className="w-5 h-5 text-success shrink-0" />
+                        ) : isPartly ? (
+                          <Clock className="w-5 h-5 text-warning shrink-0" />
+                        ) : (
+                          <Circle className="w-5 h-5 text-muted shrink-0" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-base font-medium text-ink group-hover:text-primary transition-colors">
+                            {goal.text}
+                          </span>
+                          {goal.week_number && (
+                            <span className="text-sm text-muted">· Week {goal.week_number}</span>
+                          )}
+                        </div>
+                        <span className="text-sm text-muted block">
+                          {meta.shortMeaning}
                         </span>
-                      )}
+                      </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-muted shrink-0" />
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`px-2.5 py-0.5 rounded-full border text-sm font-medium ${meta.pillClasses}`}>
+                        {meta.badge}
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-muted shrink-0" />
+                    </div>
                   </button>
 
-                  <div className="flex items-center flex-wrap gap-2">
-                    {podsEnabled && isDone && (
-                      <button
-                        type="button"
-                        onClick={() => handleShareWin(goal.text, goal.id)}
-                        className="px-3 py-1 rounded-xl border border-border text-sm font-medium text-primary hover:bg-surface flex items-center gap-1 cursor-pointer"
-                      >
-                        <Share2 className="w-3.5 h-3.5" />
-                        <span>{sharedWinId === goal.id ? 'Shared' : 'Share win'}</span>
-                      </button>
-                    )}
-
-                    <div className="inline-flex items-center rounded-xl p-0.5 bg-surface border border-border">
-                      <button
-                        type="button"
-                        onClick={() => updateGoalStatus(goal.id, 'not_yet')}
-                        className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                          goal.status === 'not_yet'
-                            ? 'bg-bg text-ink border border-border'
-                            : 'text-muted hover:text-ink'
-                        }`}
-                      >
-                        Not yet
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateGoalStatus(goal.id, 'partly')}
-                        className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                          isPartly
-                            ? 'bg-primary-soft text-primary'
-                            : 'text-muted hover:text-ink'
-                        }`}
-                      >
-                        Partly
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateGoalStatus(goal.id, 'done')}
-                        className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                          isDone
-                            ? 'bg-primary-soft text-success'
-                            : 'text-muted hover:text-ink'
-                        }`}
-                      >
-                        Done
-                      </button>
+                  <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-border">
+                    <div>
+                      {podsEnabled && (isDoneByUser || isReviewed) && (
+                        <button
+                          type="button"
+                          onClick={() => handleShareWin(goal.text, goal.id)}
+                          className="px-3 py-1 rounded-xl border border-border text-sm font-medium text-primary hover:bg-surface flex items-center gap-1 cursor-pointer"
+                        >
+                          <Share2 className="w-3.5 h-3.5" />
+                          <span>{sharedWinId === goal.id ? 'Shared' : 'Share win'}</span>
+                        </button>
+                      )}
                     </div>
+
+                    {isReviewed ? (
+                      <span className="text-sm text-primary font-medium flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>Reviewed by {guideFullName}</span>
+                      </span>
+                    ) : (
+                      <div className="inline-flex items-center rounded-xl p-0.5 bg-surface border border-border">
+                        <button
+                          type="button"
+                          onClick={() => updateGoalStatus(goal.id, 'not_yet')}
+                          className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                            gStatus === 'not_yet'
+                              ? 'bg-bg text-ink border border-border'
+                              : 'text-muted hover:text-ink'
+                          }`}
+                        >
+                          Not yet
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateGoalStatus(goal.id, 'partly')}
+                          className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                            isPartly
+                              ? 'bg-primary-soft text-primary'
+                              : 'text-muted hover:text-ink'
+                          }`}
+                        >
+                          Partially done
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateGoalStatus(goal.id, 'done')}
+                          className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                            isDoneByUser
+                              ? 'bg-primary-soft text-success'
+                              : 'text-muted hover:text-ink'
+                          }`}
+                        >
+                          Done (by you)
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -368,7 +437,7 @@ export const Goals: React.FC = () => {
 
           <div className="pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-sm text-muted">
-              Ready to save your updates? Return to your Planned vs Actual home screen.
+              Once you mark a goal &ldquo;Done (by you)&rdquo;, {guideFullName} reviews it in your weekly call to mark it &ldquo;Done &amp; reviewed&rdquo;.
             </p>
             <button
               type="button"
@@ -388,6 +457,10 @@ export const Goals: React.FC = () => {
         item={detailItem}
         guideName={guideFullName}
         onClose={() => setSelectedGoal(null)}
+        onChangeStatus={(it, nextStatus) => {
+          updateGoalStatus(it.id, nextStatus);
+          setSelectedGoal((prev) => (prev ? { ...prev, status: nextStatus } : null));
+        }}
         onMarkDone={(it) => {
           updateGoalStatus(it.id, 'done');
           setSelectedGoal((prev) => (prev ? { ...prev, status: 'done' } : null));

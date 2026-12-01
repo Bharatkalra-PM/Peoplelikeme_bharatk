@@ -135,12 +135,16 @@ export interface StatusHistoryEntry {
   note?: string;
 }
 
+export type GoalStatus = 'not_yet' | 'partly' | 'done' | 'done_reviewed';
+
 export interface Milestone {
   id: string;
   week: number; // 1 to 4
   title: string;
   description?: string;
   completed?: boolean;
+  status?: GoalStatus;
+  reviewed_by_guide?: boolean;
   completed_week?: number;
   guide_note?: string;
   status_history?: StatusHistoryEntry[];
@@ -235,8 +239,6 @@ export interface Session {
   rated?: boolean;
 }
 
-export type GoalStatus = 'not_yet' | 'partly' | 'done';
-
 export interface Goal {
   id: string;
   user_id: string;
@@ -245,6 +247,7 @@ export interface Goal {
   text: string;
   description?: string;
   status: GoalStatus;
+  reviewed_by_guide?: boolean;
   suggested_by_guide?: boolean;
   guide_note?: string;
   status_history?: StatusHistoryEntry[];

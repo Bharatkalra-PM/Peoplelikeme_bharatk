@@ -4,6 +4,7 @@ import {
   ConversationRating,
   GenderOption,
   Goal,
+  GoalStatus,
   GuideCandidate,
   GuideRequest,
   Milestone,
@@ -147,6 +148,7 @@ interface AppContextType {
   addMilestone: (weekOrTitle: number | string, titleOrWeek?: string | number, description?: string) => void;
   updateMilestone: (id: string, updates: Partial<Milestone> & { target_week?: number }) => void;
   toggleMilestoneComplete: (id: string) => void;
+  setMilestoneStatus: (id: string, status: GoalStatus) => void;
   removeMilestone: (id: string) => void;
   reorderMilestone: (id: string, direction: 'up' | 'down') => void;
   finalisePlan: () => void;
@@ -221,7 +223,7 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'plm_app_state_v5';
+const STORAGE_KEY = 'plm_app_state_v6';
 
 const SEEDED_BHARAT_MILESTONES: Milestone[] = [
   {
@@ -230,11 +232,14 @@ const SEEDED_BHARAT_MILESTONES: Milestone[] = [
     title: 'Audit transferable strengths & align 4-week plan with Career Guide',
     description: 'Review prior operations & strategy wins and agree on target product stages.',
     completed: true,
+    status: 'done_reviewed',
+    reviewed_by_guide: true,
     completed_week: 1,
-    guide_note: 'Strong operational P&L stories — lead with marketplace supply metrics.',
+    guide_note: 'Reviewed together in Week 1 call — strong operational P&L stories.',
     status_history: [
       { status: 'Planned for Week 1', changed_at: '2025-03-01T09:00:00Z' },
-      { status: 'Completed in Week 1', changed_at: '2025-03-05T18:30:00Z' },
+      { status: 'Done (by you)', changed_at: '2025-03-04T17:00:00Z' },
+      { status: 'Done & reviewed by Career Guide', changed_at: '2025-03-05T18:30:00Z' },
     ],
   },
   {
@@ -243,11 +248,13 @@ const SEEDED_BHARAT_MILESTONES: Milestone[] = [
     title: 'Shortlist 15 target product teams where ops context is an advantage',
     description: 'Map Series B–D fintech, logistics, and B2B workflow companies.',
     completed: true,
+    status: 'done',
+    reviewed_by_guide: false,
     completed_week: 1,
-    guide_note: 'Prioritised top 8 warm-intro companies from our call.',
+    guide_note: 'Completed by you — we will review your top 8 warm-intro picks in our call.',
     status_history: [
       { status: 'Planned for Week 1', changed_at: '2025-03-01T09:00:00Z' },
-      { status: 'Completed in Week 1', changed_at: '2025-03-07T16:00:00Z' },
+      { status: 'Done (by you) — awaiting guide review', changed_at: '2025-03-07T16:00:00Z' },
     ],
   },
   {
@@ -256,8 +263,12 @@ const SEEDED_BHARAT_MILESTONES: Milestone[] = [
     title: 'Reframe CV & LinkedIn narrative for Product Manager hiring managers',
     description: 'Rewrite top 6 bullets around user problem, trade-offs, and measurable adoption.',
     completed: false,
-    guide_note: 'Bring draft v2 to Wednesday’s call so we can tighten the top summary.',
-    status_history: [{ status: 'Planned for Week 2', changed_at: '2025-03-01T09:00:00Z' }],
+    status: 'partly',
+    guide_note: 'Started — 3 of 6 bullets rewritten; bring draft v2 to Wednesday’s call.',
+    status_history: [
+      { status: 'Planned for Week 2', changed_at: '2025-03-01T09:00:00Z' },
+      { status: 'Partially done (draft v1 started)', changed_at: '2025-03-11T15:00:00Z' },
+    ],
   },
   {
     id: 'ms-b-4',
@@ -265,8 +276,9 @@ const SEEDED_BHARAT_MILESTONES: Milestone[] = [
     title: 'Complete 1 practical product teardown & send 5 warm outreach notes',
     description: 'Publish a concise 2-page workflow teardown and share with hiring peers.',
     completed: false,
+    status: 'not_yet',
     guide_note: 'Pick an internal ops-to-product bottleneck you solved firsthand.',
-    status_history: [{ status: 'Planned for Week 3', changed_at: '2025-03-01T09:00:00Z' }],
+    status_history: [{ status: 'Not yet — planned for Week 3', changed_at: '2025-03-01T09:00:00Z' }],
   },
   {
     id: 'ms-b-5',
@@ -274,8 +286,9 @@ const SEEDED_BHARAT_MILESTONES: Milestone[] = [
     title: 'Run live 30-min mock product interview & story drill with Career Guide',
     description: 'Practice product sense and execution questions under timed conditions.',
     completed: false,
+    status: 'not_yet',
     guide_note: 'We will do 20 mins live case + 10 mins direct feedback.',
-    status_history: [{ status: 'Planned for Week 4', changed_at: '2025-03-01T09:00:00Z' }],
+    status_history: [{ status: 'Not yet — planned for Week 4', changed_at: '2025-03-01T09:00:00Z' }],
   },
 ];
 
@@ -983,25 +996,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return list.map((text, idx) => ({ id: `sg-${wk}-${idx}`, text }));
   }, [sprintPlan, currentRhythm?.week]);
 
-  const toggleMilestoneComplete = (id: string) => {
+  const setMilestoneStatus = (id: string, nextStatus: GoalStatus) => {
     if (!sprintPlan) return;
     const nowIso = new Date().toISOString();
     const wk = currentRhythm?.week || 2;
+    const isCompleted = nextStatus === 'done' || nextStatus === 'done_reviewed';
+    const statusLabelMap: Record<GoalStatus, string> = {
+      not_yet: `Not yet (yet to start)`,
+      partly: `Partially done (started in Week ${wk})`,
+      done: `Done by you in Week ${wk} (awaiting guide review)`,
+      done_reviewed: `Done & reviewed by Career Guide in Week ${wk}`,
+    };
     setSprintPlan({
       ...sprintPlan,
       milestones: sprintPlan.milestones.map((m) => {
         if (m.id !== id) return m;
-        const nextCompleted = !m.completed;
         return {
           ...m,
-          completed: nextCompleted,
-          completed_week: nextCompleted ? wk : undefined,
+          status: nextStatus,
+          completed: isCompleted,
+          reviewed_by_guide: nextStatus === 'done_reviewed',
+          completed_week: isCompleted ? m.completed_week ?? wk : undefined,
           status_history: [
             ...(m.status_history || []),
             {
-              status: nextCompleted
-                ? `Marked done in Week ${wk}`
-                : `Reopened in Week ${wk}`,
+              status: statusLabelMap[nextStatus],
               changed_at: nowIso,
             },
           ],
@@ -1009,6 +1028,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }),
       updated_at: nowIso,
     });
+  };
+
+  const toggleMilestoneComplete = (id: string) => {
+    if (!sprintPlan) return;
+    const target = sprintPlan.milestones.find((m) => m.id === id);
+    if (!target) return;
+    const nextStatus: GoalStatus = target.completed ? 'not_yet' : 'done';
+    setMilestoneStatus(id, nextStatus);
   };
 
   const simulatePodReady = () => {
@@ -1284,17 +1311,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Goals
-  const updateGoalStatus = (goalId: string, status: 'not_yet' | 'partly' | 'done') => {
+  const updateGoalStatus = (goalId: string, status: GoalStatus) => {
     const nowIso = new Date().toISOString();
+    const statusLabelMap: Record<GoalStatus, string> = {
+      not_yet: 'Not yet (yet to start)',
+      partly: 'Partially done (work in progress)',
+      done: 'Done (by you) — awaiting Career Guide review',
+      done_reviewed: 'Done & reviewed by Career Guide',
+    };
     setGoals((prev) =>
       prev.map((g) =>
         g.id === goalId
           ? {
               ...g,
               status,
+              reviewed_by_guide: status === 'done_reviewed',
               status_history: [
                 ...(g.status_history || []),
-                { status: `Status set to ${status.replace('_', ' ')}`, changed_at: nowIso },
+                { status: statusLabelMap[status], changed_at: nowIso },
               ],
               updated_at: nowIso,
             }
@@ -2250,6 +2284,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addMilestone,
         updateMilestone,
         toggleMilestoneComplete,
+        setMilestoneStatus,
         removeMilestone,
         reorderMilestone,
         finalisePlan,
