@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { InitialsAvatar } from '../../components/InitialsAvatar';
+import { PlannedVsActualChart } from '../../components/PlannedVsActualChart';
 import { formatMoveLine } from '../../lib/matching';
 import {
   ArrowLeft,
@@ -17,6 +18,7 @@ import {
   Sparkles,
   Check,
   Edit3,
+  MessageSquarePlus,
 } from 'lucide-react';
 
 export const SwitcherSummary: React.FC = () => {
@@ -34,6 +36,7 @@ export const SwitcherSummary: React.FC = () => {
     reorderMilestone,
     finaliseSprintPlan,
     suggestWeeklyGoal,
+    nextCallAgendaItems,
   } = useApp();
 
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
@@ -46,19 +49,19 @@ export const SwitcherSummary: React.FC = () => {
   const [goalSuggestedToast, setGoalSuggestedToast] = useState(false);
 
   const moveLine = formatMoveLine(
-    currentMoveProfile?.from_role || 'B2B SaaS Sales Lead',
+    currentMoveProfile?.from_role || 'Operations & Strategy Lead',
     currentMoveProfile?.to_role || 'Product Manager',
     false,
-    currentMoveProfile?.industry || 'Consumer goods'
+    currentMoveProfile?.industry || 'Operations'
   );
 
   const sortedMilestones = sprintPlan
     ? [...sprintPlan.milestones]
-        .slice(0, 5)
+        .slice(0, 6)
         .sort(
           (a, b) =>
-            Math.min(4, a.week ?? (a as any).target_week ?? 1) -
-            Math.min(4, b.week ?? (b as any).target_week ?? 1)
+            Math.min(4, a.week ?? 1) -
+            Math.min(4, b.week ?? 1)
         )
     : [];
 
@@ -78,25 +81,26 @@ export const SwitcherSummary: React.FC = () => {
     setTimeout(() => setGoalSuggestedToast(false), 2000);
   };
 
-  const currentWeek = Math.min(4, Math.max(1, currentRhythm?.week || 1));
+  const currentWeek = Math.min(4, Math.max(1, currentRhythm?.week || 2));
+  const changerDisplayName =
+    currentUser?.role === 'switcher' ? currentUser.full_name : 'Bharat K.';
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between pb-2 border-b border-[#D3DDD8] dark:border-[#2A403C]">
+      <div className="flex items-center justify-between pb-4 border-b border-border">
         <Link
           to="/guide-home"
-          className="text-xs text-[#55665F] dark:text-[#A6B8B0] hover:text-[#13231F] dark:hover:text-[#E6EEEA] flex items-center gap-1.5"
+          className="text-sm text-muted hover:text-ink flex items-center gap-1.5"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Career Guide hub</span>
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Career Guide Space</span>
         </Link>
-        <span className="text-xs font-medium text-[#55665F] dark:text-[#A6B8B0]">
+        <span className="text-sm font-medium text-muted">
           Career Changer Plan &amp; Pre-call Summary
         </span>
       </div>
 
-      <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 sm:p-8 space-y-6 shadow-xs">
-        {/* Career Changer header */}
+      <div className="bg-surface border border-border rounded-xl p-6 sm:p-8 space-y-6">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <InitialsAvatar
@@ -105,83 +109,93 @@ export const SwitcherSummary: React.FC = () => {
               size="lg"
             />
             <div>
-              <h1 className="text-lg font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-                {currentUser?.role === 'switcher' ? currentUser.full_name : 'Bharat K.'}
+              <h1 className="text-[20px] font-semibold text-ink">
+                {changerDisplayName}
               </h1>
-              <p className="text-xs text-[#55665F] dark:text-[#A6B8B0] flex items-center gap-1 mt-0.5">
-                <MapPin className="w-3 h-3" />
+              <p className="text-sm text-muted flex items-center gap-1 mt-0.5">
+                <MapPin className="w-4 h-4" />
                 <span>{currentMoveProfile?.city || 'Bengaluru'}</span>
               </p>
             </div>
           </div>
 
-          <span className="text-xs px-3 py-1 rounded-full bg-[#102A2E]/10 dark:bg-[#0B1D20] text-[#102A2E] dark:text-[#E6EEEA] font-medium">
+          <span className="text-sm px-3 py-1 rounded-full bg-primary-soft text-primary font-medium">
             Week {currentWeek} of 4
           </span>
         </div>
 
-        {/* Move line */}
-        <div className="p-3.5 rounded-xl bg-[#F1F5F2] dark:bg-[#122523] border border-[#D3DDD8]/60 dark:border-[#2A403C] space-y-1">
-          <span className="text-[10px] uppercase font-semibold text-[#55665F] dark:text-[#A6B8B0]">
-            Transition
-          </span>
-          <p className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-            {moveLine}
-          </p>
+        <div className="p-4 rounded-xl bg-bg border border-border space-y-1">
+          <span className="text-sm font-medium text-muted block">Transition</span>
+          <p className="text-base font-semibold text-ink">{moveLine}</p>
         </div>
 
-        {/* Context Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div className="p-3 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C]">
-            <span className="text-[#55665F] dark:text-[#A6B8B0] block text-[11px]">Experience</span>
-            <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">
+        {/* Career Guide sees the same Planned vs Actual chart (Section 3) */}
+        {sprintPlan && (
+          <PlannedVsActualChart
+            sprintPlan={sprintPlan}
+            currentWeek={currentWeek}
+            subjectLabel={changerDisplayName}
+          />
+        )}
+
+        {nextCallAgendaItems.length > 0 && (
+          <div className="p-4 rounded-xl bg-bg border border-border space-y-2">
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-primary">
+              <MessageSquarePlus className="w-4 h-4" />
+              <span>Career Changer&apos;s Next Call Agenda Questions</span>
+            </div>
+            <ul className="space-y-1 text-sm text-ink">
+              {nextCallAgendaItems.map((item, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+          <div className="p-3 rounded-xl bg-bg border border-border">
+            <span className="text-muted block">Experience</span>
+            <span className="font-medium text-ink">
               {currentMoveProfile?.years_experience || 5} years
             </span>
           </div>
-          <div className="p-3 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C]">
-            <span className="text-[#55665F] dark:text-[#A6B8B0] block text-[11px]">What matters most</span>
-            <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">
+          <div className="p-3 rounded-xl bg-bg border border-border">
+            <span className="text-muted block">Priority</span>
+            <span className="font-medium text-ink">
               {currentMoveProfile?.priority || 'Speed to role'}
             </span>
           </div>
-          <div className="p-3 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C]">
-            <span className="text-[#55665F] dark:text-[#A6B8B0] block text-[11px]">Dependants</span>
-            <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">
+          <div className="p-3 rounded-xl bg-bg border border-border">
+            <span className="text-muted block">Dependants</span>
+            <span className="font-medium text-ink">
               {currentMoveProfile?.dependants || 'None'}
             </span>
           </div>
-          <div className="p-3 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C]">
-            <span className="text-[#55665F] dark:text-[#A6B8B0] block text-[11px]">When free</span>
-            <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">
+          <div className="p-3 rounded-xl bg-bg border border-border">
+            <span className="text-muted block">When free</span>
+            <span className="font-medium text-ink">
               {(currentMoveProfile?.availability || ['Weekday evenings'])[0]}
             </span>
           </div>
         </div>
 
-        {/* Story */}
-        <div className="space-y-1.5 text-xs">
-          <h2 className="font-semibold text-[#55665F] dark:text-[#A6B8B0] uppercase text-[11px]">
-            Their Story &amp; Move Context
-          </h2>
-          <p className="text-[#13231F] dark:text-[#E6EEEA] leading-relaxed">
-            {currentMoveProfile?.story ||
-              'Spent 5 years closing enterprise software deals and solving customer friction; transitioning into full-time product management.'}
-          </p>
-        </div>
-
-        {/* Career Guide Owns the 4-Week Plan & Milestones */}
         <div
           data-testid="guide-plan-editor"
-          className="space-y-4 pt-4 border-t border-[#D3DDD8] dark:border-[#2A403C]"
+          className="space-y-4 pt-4 border-t border-border"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-1.5">
-                <Flag className="w-3.5 h-3.5 text-[#F2B134]" />
-                <span>4-Week Milestones ({sprintPlan?.status === 'finalised' ? 'Finalised' : 'Draft'})</span>
+              <h2 className="text-base font-semibold text-ink flex items-center gap-1.5">
+                <Flag className="w-4 h-4 text-primary" />
+                <span>
+                  4-Week Milestones ({sprintPlan?.status === 'finalised' ? 'Finalised' : 'Draft'})
+                </span>
               </h2>
-              <p className="text-xs text-[#55665F] dark:text-[#A6B8B0] mt-0.5">
-                Add, remove, edit, and reorder milestones across Weeks 1–4, then mark the plan Finalised.
+              <p className="text-sm text-muted mt-0.5">
+                Editing a finalised plan preserves the original baseline and marks &ldquo;Plan updated in week {currentWeek}&rdquo;.
               </p>
             </div>
 
@@ -189,25 +203,29 @@ export const SwitcherSummary: React.FC = () => {
               <button
                 type="button"
                 onClick={finaliseSprintPlan}
-                className="px-4 py-2 rounded-full bg-[#2F7D5B] hover:bg-[#25664a] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs self-start sm:self-auto cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary hover:opacity-95 text-white text-sm font-medium flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
               >
-                <Check className="w-3.5 h-3.5" />
-                <span>Mark Plan Finalised</span>
+                <Check className="w-4 h-4" />
+                <span>Finalise Plan Baseline</span>
               </button>
             ) : (
-              <span className="px-3 py-1 rounded-full bg-[#2F7D5B]/15 text-[#2F7D5B] dark:text-[#5FBF8F] text-xs font-semibold flex items-center gap-1">
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span>Plan Finalised</span>
+              <span className="px-3 py-1 rounded-full bg-bg border border-border text-success text-sm font-medium flex items-center gap-1">
+                <CheckCircle className="w-4 h-4" />
+                <span>
+                  Baseline Finalised
+                  {sprintPlan?.baseline?.updated_in_week
+                    ? ` · Updated in week ${sprintPlan.baseline.updated_in_week}`
+                    : ''}
+                </span>
               </span>
             )}
           </div>
 
-          {/* Milestones List */}
           <div className="space-y-2.5">
             {sortedMilestones.map((m, idx) => (
               <div
                 key={m.id}
-                className="p-3.5 rounded-xl bg-[#F1F5F2]/60 dark:bg-[#122523]/60 border border-[#D3DDD8] dark:border-[#2A403C] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-bg border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 {editingMilestoneId === m.id ? (
                   <div className="flex-1 flex flex-wrap items-center gap-2">
@@ -215,12 +233,12 @@ export const SwitcherSummary: React.FC = () => {
                       type="text"
                       value={editingTitle}
                       onChange={(e) => setEditingTitle(e.target.value)}
-                      className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D] text-xs"
+                      className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl border border-border bg-surface text-sm text-ink"
                     />
                     <select
                       value={editingWeek}
                       onChange={(e) => setEditingWeek(parseInt(e.target.value) || 1)}
-                      className="px-2.5 py-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D] text-xs"
+                      className="px-2.5 py-1.5 rounded-xl border border-border bg-surface text-sm text-ink"
                     >
                       {[1, 2, 3, 4].map((w) => (
                         <option key={w} value={w}>
@@ -234,7 +252,7 @@ export const SwitcherSummary: React.FC = () => {
                         updateMilestone(m.id, { title: editingTitle, week: editingWeek });
                         setEditingMilestoneId(null);
                       }}
-                      className="px-3 py-1.5 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-medium cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-primary text-white text-sm font-medium cursor-pointer"
                     >
                       Save
                     </button>
@@ -242,12 +260,10 @@ export const SwitcherSummary: React.FC = () => {
                 ) : (
                   <>
                     <div className="space-y-0.5">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8A5A00] dark:text-[#F2B134]">
-                        Week {Math.min(4, m.week ?? (m as any).target_week ?? 1)} of 4
+                      <span className="text-sm font-medium text-primary">
+                        Target: Week {Math.min(4, m.week ?? 1)} of 4
                       </span>
-                      <p className="text-xs sm:text-sm font-medium text-[#13231F] dark:text-[#E6EEEA]">
-                        {m.title}
-                      </p>
+                      <p className="text-sm font-medium text-ink">{m.title}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -255,39 +271,39 @@ export const SwitcherSummary: React.FC = () => {
                         type="button"
                         disabled={idx === 0}
                         onClick={() => reorderMilestone(m.id, 'up')}
-                        className="p-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-white dark:hover:bg-[#0E1E1D] disabled:opacity-40 cursor-pointer"
+                        className="p-1.5 rounded-lg border border-border hover:bg-surface disabled:opacity-40 cursor-pointer"
                         title="Move up"
                       >
-                        <ArrowUp className="w-3.5 h-3.5" />
+                        <ArrowUp className="w-4 h-4 text-ink" />
                       </button>
                       <button
                         type="button"
                         disabled={idx === sortedMilestones.length - 1}
                         onClick={() => reorderMilestone(m.id, 'down')}
-                        className="p-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-white dark:hover:bg-[#0E1E1D] disabled:opacity-40 cursor-pointer"
+                        className="p-1.5 rounded-lg border border-border hover:bg-surface disabled:opacity-40 cursor-pointer"
                         title="Move down"
                       >
-                        <ArrowDown className="w-3.5 h-3.5" />
+                        <ArrowDown className="w-4 h-4 text-ink" />
                       </button>
                       <button
                         type="button"
                         onClick={() => {
                           setEditingMilestoneId(m.id);
                           setEditingTitle(m.title);
-                          setEditingWeek(Math.min(4, m.week ?? (m as any).target_week ?? 1));
+                          setEditingWeek(Math.min(4, m.week ?? 1));
                         }}
-                        className="p-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-white dark:hover:bg-[#0E1E1D] cursor-pointer"
+                        className="p-1.5 rounded-lg border border-border hover:bg-surface cursor-pointer"
                         title="Edit milestone"
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
+                        <Edit3 className="w-4 h-4 text-ink" />
                       </button>
                       <button
                         type="button"
                         onClick={() => removeMilestone(m.id)}
-                        className="p-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] text-[#A8432C] dark:text-[#E58C73] hover:bg-white dark:hover:bg-[#0E1E1D] cursor-pointer"
+                        className="p-1.5 rounded-lg border border-border text-danger hover:bg-surface cursor-pointer"
                         title="Remove milestone"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </>
@@ -296,19 +312,18 @@ export const SwitcherSummary: React.FC = () => {
             ))}
           </div>
 
-          {/* Add New Milestone Form */}
           <form onSubmit={handleAddMilestone} className="flex flex-col sm:flex-row gap-2 pt-1">
             <input
               type="text"
               value={newMilestoneTitle}
               onChange={(e) => setNewMilestoneTitle(e.target.value)}
-              placeholder="Add a milestone (e.g. Complete 2 mock product sense interviews)"
-              className="flex-1 px-3.5 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-xs"
+              placeholder="Add a milestone..."
+              className="flex-1 px-3.5 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
             />
             <select
               value={newMilestoneWeek}
               onChange={(e) => setNewMilestoneWeek(parseInt(e.target.value) || 4)}
-              className="px-3 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-xs"
+              className="px-3 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
             >
               {[1, 2, 3, 4].map((w) => (
                 <option key={w} value={w}>
@@ -318,24 +333,23 @@ export const SwitcherSummary: React.FC = () => {
             </select>
             <button
               type="submit"
-              className="px-4 py-2 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-medium flex items-center justify-center gap-1 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-primary text-primary hover:bg-primary-soft text-sm font-medium flex items-center justify-center gap-1 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               <span>Add Milestone</span>
             </button>
           </form>
         </div>
 
-        {/* Suggest Weekly Goals for the Career Changer */}
-        <div className="space-y-3 pt-4 border-t border-[#D3DDD8]/60 dark:border-[#2A403C]">
+        <div className="space-y-3 pt-4 border-t border-border">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#F2B134]" />
-              <span>Suggest Weekly Goals for Career Changer</span>
+            <h2 className="text-base font-semibold text-ink flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-primary" />
+              <span>Suggest Weekly Goals</span>
             </h2>
             {goalSuggestedToast && (
-              <span className="text-xs text-[#2F7D5B] dark:text-[#5FBF8F] font-medium">
-                ✓ Suggested to career changer!
+              <span className="text-sm text-success font-medium">
+                Suggested to career changer
               </span>
             )}
           </div>
@@ -345,20 +359,20 @@ export const SwitcherSummary: React.FC = () => {
               type="text"
               value={suggestedGoalText}
               onChange={(e) => setSuggestedGoalText(e.target.value)}
-              placeholder="Suggest a goal for this week (appears on their Goals screen to accept, edit, or replace)..."
-              className="flex-1 px-3.5 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-xs"
+              placeholder="Suggest a goal for this week..."
+              className="flex-1 px-3.5 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
             />
             <button
               type="submit"
-              className="px-4 py-2 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-medium shrink-0 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-ink text-sm font-medium shrink-0 cursor-pointer"
             >
               Suggest Goal
             </button>
           </form>
 
           {suggestedGoals.length > 0 && (
-            <div className="text-xs text-[#55665F] dark:text-[#A6B8B0] space-y-1">
-              <span className="font-medium">Currently suggested:</span>
+            <div className="text-sm text-muted space-y-1">
+              <span className="font-medium text-ink">Currently suggested:</span>
               <ul className="list-disc pl-5 space-y-0.5">
                 {suggestedGoals.map((sg) => (
                   <li key={sg.id}>{sg.text}</li>
@@ -368,30 +382,29 @@ export const SwitcherSummary: React.FC = () => {
           )}
         </div>
 
-        {/* Current Goals */}
-        <div className="space-y-2.5 pt-2 border-t border-[#D3DDD8]/60 dark:border-[#2A403C]">
-          <h2 className="text-xs font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0]">
+        <div className="space-y-2.5 pt-2 border-t border-border">
+          <h2 className="text-base font-semibold text-ink">
             Career Changer&apos;s Active Weekly Goals
           </h2>
           <div className="space-y-2">
             {goals.map((g) => (
               <div
                 key={g.id}
-                className="p-3 rounded-xl border border-[#D3DDD8]/60 dark:border-[#2A403C] flex items-center justify-between text-xs"
+                className="p-3.5 rounded-xl bg-bg border border-border flex items-center justify-between text-sm"
               >
                 <div className="flex items-center gap-2.5">
                   {g.status === 'done' ? (
-                    <CheckCircle className="w-4 h-4 text-[#2F7D5B] dark:text-[#5FBF8F]" />
+                    <CheckCircle className="w-4 h-4 text-success" />
                   ) : g.status === 'partly' ? (
-                    <div className="w-4 h-4 rounded-full border-2 border-[#F2B134] flex items-center justify-center">
-                      <div className="w-2 h-2 rounded-full bg-[#F2B134]" />
-                    </div>
+                    <span className="w-4 h-4 rounded-full border-2 border-warning flex items-center justify-center">
+                      <span className="w-1.5 h-1.5 rounded-full bg-warning" />
+                    </span>
                   ) : (
-                    <Circle className="w-4 h-4 text-[#55665F]" />
+                    <Circle className="w-4 h-4 text-muted" />
                   )}
-                  <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">{g.text}</span>
+                  <span className="font-medium text-ink">{g.text}</span>
                 </div>
-                <span className="text-[11px] text-[#55665F] capitalize">{g.status.replace('_', ' ')}</span>
+                <span className="text-sm text-muted capitalize">{g.status.replace('_', ' ')}</span>
               </div>
             ))}
           </div>
@@ -402,7 +415,7 @@ export const SwitcherSummary: React.FC = () => {
             href={sessions[0]?.video_url || 'https://meet.jit.si/plm-guide-call'}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-6 py-2.5 rounded-full bg-[#102A2E] hover:bg-[#193d43] dark:bg-[#F2B134] dark:hover:bg-[#e0a32e] text-white dark:text-[#102A2E] text-xs font-medium flex items-center gap-2 shadow-xs"
+            className="px-6 py-2.5 rounded-xl bg-primary hover:opacity-95 text-white text-sm font-medium flex items-center gap-2"
           >
             <Video className="w-4 h-4" />
             <span>Join 30-min call</span>

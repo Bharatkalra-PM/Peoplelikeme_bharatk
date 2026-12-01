@@ -42,81 +42,77 @@ export const RequestSent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F1F5F2] dark:bg-[#122523] text-[#13231F] dark:text-[#E6EEEA] p-4 sm:p-6 lg:p-8 flex flex-col justify-between">
+    <div className="min-h-screen bg-bg text-ink p-4 sm:p-6 lg:p-8 flex flex-col justify-between">
       <header className="max-w-xl mx-auto w-full pt-4 flex items-center justify-between">
         <BrandMark />
-        <div className="flex items-center gap-3">
-          <Link to="/guides" className="text-xs text-[#55665F] dark:text-[#A6B8B0] hover:underline">
+        <div className="flex items-center gap-4">
+          <Link to="/guides" className="text-sm text-muted hover:text-ink">
             Back to Career Guides
           </Link>
-          <Link to="/home" className="text-xs text-[#55665F] dark:text-[#A6B8B0] hover:underline">
+          <Link to="/home" className="text-sm text-muted hover:text-ink">
             Home
           </Link>
         </div>
       </header>
 
       <main className="max-w-xl mx-auto w-full py-8 space-y-6">
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 sm:p-8 space-y-6 shadow-xs text-center">
-          <div className="w-12 h-12 rounded-full bg-[#2F7D5B]/15 text-[#2F7D5B] dark:text-[#5FBF8F] mx-auto flex items-center justify-center">
+        <div className="bg-surface border border-border rounded-xl p-6 sm:p-8 space-y-6 text-center">
+          <div className="w-12 h-12 rounded-xl bg-primary-soft text-primary mx-auto flex items-center justify-center">
             <CheckCircle2 className="w-6 h-6" />
           </div>
 
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2F7D5B]/10 text-[#2F7D5B] dark:text-[#5FBF8F] text-xs font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-bg border border-border text-success text-sm font-medium">
+              <CheckCircle2 className="w-4 h-4" />
               <span>Accepted by Career Guide</span>
             </div>
-            <h1 className="font-heading text-2xl font-normal text-[#13231F] dark:text-[#E6EEEA]">
-              {targetGuide.profile.first_name} accepted your request!
+            <h1 className="text-[28px] leading-tight font-semibold text-ink">
+              {targetGuide.profile.first_name} accepted your request
             </h1>
-            <p className="text-sm text-[#55665F] dark:text-[#A6B8B0]">
+            <p className="text-base text-muted">
               {podsEnabled
-                ? 'Your 1:1 mentorship connection is confirmed. You are now being placed into your career pod to coordinate weekly rhythm and goals.'
-                : 'Your 1:1 Career Guide connection is confirmed for your 4-week pilot. Next, confirm your weekly 30-minute call time and calendar invite.'}
+                ? 'Your 1:1 mentorship connection is confirmed. Next, set up your weekly call schedule.'
+                : 'Your 1:1 Career Guide connection is confirmed for your 4-week pilot. Next, confirm your weekly 30-minute call time.'}
             </p>
           </div>
 
-          {/* Connection summary card */}
-          <div className="p-4 rounded-xl bg-[#F1F5F2] dark:bg-[#122523] border border-[#D3DDD8]/60 dark:border-[#2A403C] text-left space-y-3">
-            <div className="flex items-center justify-between text-xs font-semibold">
-              <span className="uppercase text-[#55665F] dark:text-[#A6B8B0]">4-Week Pilot Status</span>
-              <span className="text-[#2F7D5B] dark:text-[#5FBF8F] font-medium">✓ Active Connection</span>
+          <div className="p-4 rounded-xl bg-bg border border-border text-left space-y-2 text-sm">
+            <div className="flex items-center justify-between font-medium">
+              <span className="text-muted">4-Week Pilot Status</span>
+              <span className="text-success">Active connection</span>
             </div>
-
-            <div className="text-xs text-[#55665F] dark:text-[#A6B8B0] space-y-1">
-              <p>• <strong>Weekly 1:1 Call:</strong> 30 minutes every week with {targetGuide.profile.first_name}.</p>
-              <p>• <strong>Weekly Goals:</strong> 2–3 focus items visible to your Career Guide for accountability.</p>
-            </div>
+            <p className="text-muted">
+              Weekly 30-minute 1:1 call with <strong className="text-ink">{targetGuide.profile.first_name}</strong> plus weekly goals and Planned vs Actual milestones.
+            </p>
           </div>
 
-          {/* Action button */}
-          <div className="pt-4 border-t border-[#D3DDD8] dark:border-[#2A403C] space-y-3">
+          <div className="pt-4 border-t border-border space-y-3">
             <button
               type="button"
               onClick={handleContinue}
-              className="w-full py-3.5 rounded-full bg-[#102A2E] hover:bg-[#193d43] dark:bg-[#F2B134] dark:hover:bg-[#e0a32e] text-white dark:text-[#102A2E] text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
+              className="w-full py-3 rounded-xl bg-primary hover:opacity-95 text-white text-base font-medium flex items-center justify-center gap-2 transition-opacity cursor-pointer"
             >
               <span>
                 {podsEnabled
-                  ? 'Continue to Pod Intro & Rhythm →'
-                  : 'Continue to Weekly Call Schedule →'}
+                  ? 'Continue to Pod Intro & Rhythm'
+                  : 'Continue to Weekly Call Schedule'}
               </span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-5 h-5" />
             </button>
 
             <button
               type="button"
               onClick={handleSimulateTimeout}
-              className="w-full py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523] text-xs font-medium text-[#55665F] dark:text-[#A6B8B0] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-muted hover:text-ink flex items-center justify-center gap-2 cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-4 h-4" />
               <span>Test: Simulate 48h Timeout &amp; Rematch</span>
             </button>
           </div>
         </div>
       </main>
 
-      <footer className="text-center text-xs text-[#55665F] dark:text-[#A6B8B0] py-4">
+      <footer className="text-center text-sm text-muted py-4">
         48-hour response rule: if a Career Guide cannot respond within 48 hours, we offer your next best match automatically.
       </footer>
     </div>

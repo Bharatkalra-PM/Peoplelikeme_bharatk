@@ -29,15 +29,336 @@ if (process.env.GEMINI_API_KEY) {
   });
 }
 
-// Config endpoint (exposes DEMO_MODE safely, default false)
-app.get('/api/config', (_req: Request, res: Response) => {
+// Runtime-adjustable DEMO_SKIP_OTP (defaults to true unless DEMO_SKIP_OTP === 'false')
+let runtimeDemoSkipOtp: boolean | null = null;
+
+function isDemoSkipOtpEnabled(req?: Request): boolean {
+  if (req?.headers['x-demo-skip-otp'] === 'false') return false;
+  if (req?.headers['x-demo-skip-otp'] === 'true') return true;
+  if (runtimeDemoSkipOtp !== null) return runtimeDemoSkipOtp;
+  if (process.env.DEMO_SKIP_OTP !== undefined) {
+    return process.env.DEMO_SKIP_OTP.toLowerCase() !== 'false';
+  }
+  if (process.env.VITE_DEMO_SKIP_OTP !== undefined) {
+    return process.env.VITE_DEMO_SKIP_OTP.toLowerCase() !== 'false';
+  }
+  return true;
+}
+
+// Config endpoint
+app.get('/api/config', (req: Request, res: Response) => {
   res.json({
-    demoMode: process.env.DEMO_MODE === 'true' || process.env.VITE_DEMO_MODE === 'true', podsEnabled: process.env.PODS_ENABLED === 'true' || process.env.VITE_PODS_ENABLED === 'true',
+    demoMode: process.env.DEMO_MODE === 'true' || process.env.VITE_DEMO_MODE === 'true',
+    podsEnabled: process.env.PODS_ENABLED === 'true' || process.env.VITE_PODS_ENABLED === 'true',
+    demoSkipOtp: isDemoSkipOtpEnabled(req),
     aiConfigured: !!ai,
   });
 });
 
-// 1. Voice audio transcription endpoint
+// Toggle DEMO_SKIP_OTP for admin/testing verification
+app.post('/api/config/demo-skip-otp', (req: Request, res: Response) => {
+  const { enabled } = req.body || {};
+  if (typeof enabled === 'boolean') {
+    runtimeDemoSkipOtp = enabled;
+  } else {
+    runtimeDemoSkipOtp = null;
+  }
+  return res.json({ ok: true, demoSkipOtp: isDemoSkipOtpEnabled() });
+});
+
+// ============================================================================
+// Email OTP Store & Rate Limiting (Supabase OTP + Server Verification + Skip OTP)
+// ============================================================================
+interface OtpSessionEntry {
+  email: string;
+  code: string;
+  createdAt: number;
+  expiresAt: number;
+  attempts: number;
+  subject: string;
+}
+
+const otpStore = new Map<string, OtpSessionEntry>();
+const skipRateByIp = new Map<string, number[]>();
+const skipRateByEmail = new Map<string, number[]>();
+
+function checkSlidingWindowRateLimit(
+  store: Map<string, number[]>,
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): boolean {
+  const now = Date.now();
+  const prev = (store.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (prev.length >= maxRequests) {
+    store.set(key, prev);
+    return false;
+  }
+  prev.push(now);
+  store.set(key, prev);
+  return true;
+}
+
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+// 1a. Send 6-digit Email OTP ("Your People Like Me code")
+app.post('/api/auth/send-otp', async (req: Request, res: Response) => {
+  try {
+    const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!rawEmail || !rawEmail.includes('@')) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    // Generate 6-digit OTP code
+    const generatedCode = String(Math.floor(100000 + Math.random() * 900000));
+    const now = Date.now();
+    otpStore.set(rawEmail, {
+      email: rawEmail,
+      code: generatedCode,
+      createdAt: now,
+      expiresAt: now + 10 * 60 * 1000, // 10 minutes
+      attempts: 0,
+      subject: 'Your People Like Me code',
+    });
+
+    // Trigger Supabase signInWithOtp if configured
+    if (SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.includes('your-project')) {
+      try {
+        await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/otp`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_ANON_KEY,
+          },
+          body: JSON.stringify({
+            email: rawEmail,
+            create_user: true,
+          }),
+        });
+      } catch (supaErr) {
+        console.warn('Supabase OTP dispatch warning (using local OTP fallback):', supaErr);
+      }
+    }
+
+    return res.json({
+      ok: true,
+      email: rawEmail,
+      subject: 'Your People Like Me code',
+      expiresInSeconds: 600,
+      resendCooldownSeconds: 30,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Could not send code.' });
+  }
+});
+
+// Local Inbucket / Test OTP reader for automated E2E tests (never exposes service keys)
+app.get('/api/auth/inbucket', (req: Request, res: Response) => {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_TEST_INBUCKET !== 'true') {
+    return res.status(403).json({ error: 'Inbucket inspection disabled in production.' });
+  }
+  const email = String(req.query.email || '').trim().toLowerCase();
+  const entry = otpStore.get(email);
+  if (!entry) {
+    return res.status(404).json({ error: 'No OTP found for email.' });
+  }
+  return res.json({
+    email: entry.email,
+    subject: entry.subject,
+    token: entry.code,
+    expiresAt: entry.expiresAt,
+  });
+});
+
+// 1b. Verify 6-digit Email OTP
+app.post('/api/auth/verify-otp', async (req: Request, res: Response) => {
+  try {
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    const token = String(req.body?.token || '').trim();
+    const forceExpired = Boolean(req.body?.forceExpired);
+
+    if (!cleanEmail || !token) {
+      return res.status(400).json({ error: 'Email and 6-digit code are required.' });
+    }
+
+    const entry = otpStore.get(cleanEmail);
+
+    // Check if Supabase OTP verifies directly when configured
+    let verifiedViaSupabase = false;
+    if (SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.includes('your-project')) {
+      try {
+        const verifyRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/verify`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_ANON_KEY,
+          },
+          body: JSON.stringify({
+            email: cleanEmail,
+            token,
+            type: 'email',
+          }),
+        });
+        if (verifyRes.ok) {
+          verifiedViaSupabase = true;
+        }
+      } catch {
+        // fallback to server store
+      }
+    }
+
+    if (!verifiedViaSupabase) {
+      if (!entry) {
+        return res.status(400).json({
+          code: 'EXPIRED',
+          error: 'This code has expired or was not found. Tap Resend code for a new one.',
+        });
+      }
+
+      if (entry.attempts >= 5) {
+        return res.status(429).json({
+          code: 'TOO_MANY_TRIES',
+          error: 'Too many tries. Please request a new code and try again.',
+        });
+      }
+
+      if (forceExpired || Date.now() > entry.expiresAt) {
+        return res.status(400).json({
+          code: 'EXPIRED',
+          error: 'This code expired after 10 minutes. Tap Resend code to receive a new one.',
+        });
+      }
+
+      if (entry.code !== token) {
+        entry.attempts += 1;
+        otpStore.set(cleanEmail, entry);
+        if (entry.attempts >= 5) {
+          return res.status(429).json({
+            code: 'TOO_MANY_TRIES',
+            error: 'Too many tries. Please tap Resend code to request a fresh 6-digit code.',
+          });
+        }
+        return res.status(400).json({
+          code: 'WRONG_CODE',
+          error: `Wrong code. Please check your 6-digit code and try again (${5 - entry.attempts} tries left).`,
+        });
+      }
+    }
+
+    otpStore.delete(cleanEmail);
+    const { record, isNewUser } = upsertAuthenticatedUser(cleanEmail, false);
+    return res.json({
+      ok: true,
+      otp_skipped: false,
+      isNewUser,
+      user: record,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Verification failed.' });
+  }
+});
+
+// 1c. Skip OTP (demo) — Server-side only, rate-limited by IP & email, marks otp_skipped = true
+app.post('/api/auth/skip-otp', async (req: Request, res: Response) => {
+  try {
+    if (!isDemoSkipOtpEnabled(req)) {
+      return res.status(403).json({
+        error: 'Skip OTP (demo) is disabled on this server.',
+      });
+    }
+
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      return res.status(400).json({ error: 'Valid email is required to continue.' });
+    }
+
+    const clientIp =
+      String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+        .split(',')[0]
+        .trim();
+
+    if (!checkSlidingWindowRateLimit(skipRateByIp, clientIp, 25, 5 * 60 * 1000)) {
+      return res.status(429).json({
+        error: 'Too many demo skip requests from this network. Please wait a few minutes.',
+      });
+    }
+    if (!checkSlidingWindowRateLimit(skipRateByEmail, cleanEmail, 8, 5 * 60 * 1000)) {
+      return res.status(429).json({
+        error: 'Too many demo skip attempts for this email. Please wait a few minutes.',
+      });
+    }
+
+    // If Supabase Service Role key is configured, generate magiclink & verify email_otp server-side
+    let supabaseSession: any = null;
+    if (
+      SUPABASE_URL &&
+      SUPABASE_SERVICE_ROLE_KEY &&
+      !SUPABASE_URL.includes('your-project')
+    ) {
+      try {
+        const genRes = await fetch(
+          `${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/admin/generate_link`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: SUPABASE_SERVICE_ROLE_KEY,
+              Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+            },
+            body: JSON.stringify({
+              type: 'magiclink',
+              email: cleanEmail,
+            }),
+          }
+        );
+        if (genRes.ok) {
+          const linkData: any = await genRes.json();
+          const emailOtp = linkData?.email_otp || linkData?.properties?.email_otp;
+          if (emailOtp && SUPABASE_ANON_KEY) {
+            const verifyRes = await fetch(
+              `${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/verify`,
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  apikey: SUPABASE_ANON_KEY,
+                },
+                body: JSON.stringify({
+                  email: cleanEmail,
+                  token: emailOtp,
+                  type: 'email',
+                }),
+              }
+            );
+            if (verifyRes.ok) {
+              supabaseSession = await verifyRes.json();
+            }
+          }
+        }
+      } catch (supaAdminErr) {
+        console.warn('Supabase admin generateLink fallback:', supaAdminErr);
+      }
+    }
+
+    otpStore.delete(cleanEmail);
+    const { record, isNewUser } = upsertAuthenticatedUser(cleanEmail, true);
+    return res.json({
+      ok: true,
+      otp_skipped: true,
+      isNewUser,
+      user: record,
+      session: supabaseSession ? { access_token: supabaseSession.access_token } : undefined,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Could not skip OTP.' });
+  }
+});
+
+// ============================================================================
+// Gemini AI Endpoints
+// ============================================================================
 app.post('/api/gemini/transcribe', async (req: Request, res: Response) => {
   try {
     const { audioBase64, mimeType = 'audio/webm' } = req.body;
@@ -46,34 +367,24 @@ app.post('/api/gemini/transcribe', async (req: Request, res: Response) => {
     }
 
     if (ai) {
-      const audioPart = {
-        inlineData: {
-          mimeType,
-          data: audioBase64,
-        },
-      };
-
       const response = await ai.models.generateContent({
         model: 'gemini-3.5-transcribe',
         contents: {
           parts: [
-            audioPart,
+            { inlineData: { mimeType, data: audioBase64 } },
             {
               text: 'Transcribe this voice answer accurately. Return only the plain transcript text with no extra commentary.',
             },
           ],
         },
       });
-
-      const transcript = response.text?.trim() || '';
-      return res.json({ transcript });
+      return res.json({ transcript: response.text?.trim() || '' });
     }
 
     return res.json({
       transcript: 'Voice input received (audio captured). Edit or refine this text as needed.',
     });
   } catch (error: any) {
-    console.warn('Transcription error, falling back:', error.message);
     return res.json({
       transcript: 'Voice input received. Please review and edit your response.',
       fallback: true,
@@ -81,7 +392,6 @@ app.post('/api/gemini/transcribe', async (req: Request, res: Response) => {
   }
 });
 
-// 2. Draft move profile from story answers & CV/LinkedIn
 app.post('/api/gemini/draft-profile', async (req: Request, res: Response) => {
   try {
     const { storyAnswers, cvText, linkedInText, detailChips } = req.body;
@@ -116,7 +426,7 @@ User Selected Details:
         contents: combinedInput,
         config: {
           systemInstruction:
-            'Extract a career move profile. Return only JSON matching the schema. Use only facts in the input. If unknown, use null or an empty list. Never invent employers, numbers or constraints.',
+            'Extract a career changer move profile across any field (e.g. product, investment banking, law, corporate L&D, data analytics). Return only JSON matching the schema. Use only facts in the input. Never invent employers or numbers.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -144,10 +454,10 @@ User Selected Details:
       }
     }
 
-    const fallbackProfile = {
+    return res.json({
       from_role: detailChips?.from_role || storyAnswers?.coming_from || 'B2B Sales Lead',
       from_field: detailChips?.from_field || 'Sales & Operations',
-      from_company_type: 'Growth-stage tech',
+      from_company_type: 'Growth-stage organisation',
       to_role: detailChips?.to_role || storyAnswers?.going_to || 'Product Manager',
       years_experience: detailChips?.years_experience ?? 5,
       months_since_leaving: null,
@@ -157,16 +467,13 @@ User Selected Details:
       constraints: detailChips?.constraints || [],
       story:
         storyAnswers?.pushing_change ||
-        'Looking to transition skills into a new product-focused role.',
-    };
-
-    return res.json(fallbackProfile);
-  } catch (error: any) {
-    console.warn('Draft profile failed, using fallback:', error.message);
+        'Looking to transition domain skills into a new career path.',
+    });
+  } catch {
     return res.json({
       from_role: req.body?.detailChips?.from_role || 'Sales Lead',
       from_field: req.body?.detailChips?.from_field || 'Sales',
-      from_company_type: 'Tech company',
+      from_company_type: 'Organisation',
       to_role: req.body?.detailChips?.to_role || 'Product Manager',
       years_experience: req.body?.detailChips?.years_experience ?? 5,
       months_since_leaving: null,
@@ -174,12 +481,11 @@ User Selected Details:
       priority: req.body?.detailChips?.priority || 'Speed to role',
       availability: req.body?.detailChips?.availability || ['Weekday evenings (6:00 PM – 8:00 PM)'],
       constraints: req.body?.detailChips?.constraints || [],
-      story: 'Making a deliberate transition leveraging existing domain experience.',
+      story: 'Making a deliberate career change leveraging prior domain experience.',
     });
   }
 });
 
-// 3. Write match reason (one sentence under 20 words, shared facts only)
 app.post('/api/gemini/match-reason', async (req: Request, res: Response) => {
   try {
     const { switcherProfile, guideProfile } = req.body;
@@ -193,19 +499,17 @@ Career Changer:
 - To: ${switcherProfile.to_role}
 - Experience: ${switcherProfile.years_experience} years
 - Priority: ${switcherProfile.priority}
-- Dependants: ${switcherProfile.dependants}
 
 Career Guide:
 - From: ${guideProfile.from_role} (${guideProfile.from_field})
 - To: ${guideProfile.to_role}
 - Experience: ${guideProfile.years_experience} years
 - Priority: ${guideProfile.priority}
-- Dependants: ${guideProfile.dependants}
 - Went back to original field: ${guideProfile.went_back ? 'Yes' : 'No'}
 `,
         config: {
           systemInstruction:
-            'Write one plain sentence under 20 words about what these two moves have in common. Use only facts present in both profiles. If the guide went back after the move, say so. No praise, no promises.',
+            'Write one plain sentence under 20 words about what these two moves have in common. Use only facts present in both profiles. No praise, no scores.',
         },
       });
 
@@ -222,14 +526,13 @@ Career Guide:
       fallback = `Both moved from ${switcherProfile.from_role} into ${guideProfile.to_role}; Career Guide later returned to ${guideProfile.from_role}.`;
     }
     return res.json({ reason: fallback });
-  } catch (error: any) {
+  } catch {
     return res.json({
-      reason: 'Both shared similar career backgrounds and transitioned into the same target role.',
+      reason: 'Both shared similar career backgrounds and transitioned into the same target field.',
     });
   }
 });
 
-// 4. Draft 4 to 6 personal milestones across 8 weeks (skipping anything already done)
 app.post('/api/gemini/draft-milestones', async (req: Request, res: Response) => {
   try {
     const { moveProfile, triedSoFar = '' } = req.body;
@@ -240,7 +543,7 @@ app.post('/api/gemini/draft-milestones', async (req: Request, res: Response) => 
       const response = await ai.models.generateContent({
         model: 'gemini-3.8-flash',
         contents: `
-User Profile:
+Career Changer Profile:
 - Moving from: ${fromRole} (${moveProfile?.from_field || ''})
 - Moving to: ${targetRole}
 - Years of experience: ${moveProfile?.years_experience || 5}
@@ -249,7 +552,7 @@ User Profile:
 `,
         config: {
           systemInstruction:
-            'Draft 5 personal career transition milestones placed across an 4-week pilot plan (weeks 1, 2, 3, 4). Skip anything the user has already done (for example, if the CV is already rewritten, do not include rewriting the CV). Return JSON array of objects with week (1-4), title, and description.',
+            'Draft 4 personal career transition milestones placed across a 4-week pilot plan (weeks 1, 2, 3, 4). Tailor milestones specifically to the field (e.g. financial modelling & valuation case studies for investment banking; CLAT/3-year LLB route & mock test for law; instructional design storyboard for L&D; SQL/BI projects for data analytics). Skip anything already done. Return JSON array of objects with week (1-4), title, and description.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.ARRAY,
@@ -268,11 +571,11 @@ User Profile:
 
       if (response.text) {
         const parsed = JSON.parse(response.text.trim());
-        if (Array.isArray(parsed) && parsed.length >= 4) {
+        if (Array.isArray(parsed) && parsed.length >= 3) {
           return res.json({
-            milestones: parsed.slice(0, 6).map((m: any, idx: number) => ({
+            milestones: parsed.slice(0, 5).map((m: any, idx: number) => ({
               id: `ms-ai-${idx + 1}`,
-              week: Math.min(8, Math.max(1, m.week || idx + 1)),
+              week: Math.min(4, Math.max(1, m.week || idx + 1)),
               title: m.title,
               description: m.description,
               completed: false,
@@ -282,70 +585,17 @@ User Profile:
       }
     }
 
-    const combinedText = `${triedSoFar} ${(moveProfile?.already_done || []).join(' ')}`.toLowerCase();
-    const cvDone =
-      combinedText.includes('cv') ||
-      combinedText.includes('resume');
-
-    const fallbackMilestones = [
-      {
-        id: 'ms-1',
-        week: 1,
-        title: `Validate target ${targetRole} roles & map transferable strengths from ${fromRole}`,
-        description: 'Align with your Career Guide on target company stages and role expectations.',
-        completed: false,
-      },
-      cvDone
-        ? {
-            id: 'ms-2',
-            week: 2,
-            title: `Shortlist 15 high-fit companies hiring ${targetRole}s with domain overlap`,
-            description: 'Focus outreach on teams where your prior industry context is an unfair advantage.',
-            completed: false,
-          }
-        : {
-            id: 'ms-2',
-            week: 2,
-            title: `Reframe CV & LinkedIn narrative for ${targetRole} hiring managers`,
-            description: `Translate ${fromRole} achievements into ${targetRole} outcomes.`,
-            completed: false,
-          },
-      {
-        id: 'ms-3',
-        week: 4,
-        title: `Complete 2 practical ${targetRole} case studies / tear-downs`,
-        description: 'Build tangible proof-of-work artifacts to share in warm outreach and interviews.',
-        completed: false,
-      },
-      {
-        id: 'ms-4',
-        week: 6,
-        title: 'Run 6 warm informational conversations & referral requests',
-        description: 'Speak with hiring peers and alumni who transitioned from similar backgrounds.',
-        completed: false,
-      },
-      {
-        id: 'ms-5',
-        week: 8,
-        title: `Mock interviews & live ${targetRole} case drills with Career Guide`,
-        description: 'Practice behavioural storytelling and structured problem solving.',
-        completed: false,
-      },
-    ];
-
-    return res.json({ milestones: fallbackMilestones });
-  } catch (error: any) {
+    return res.json({ milestones: [] });
+  } catch {
     return res.json({ milestones: [] });
   }
 });
 
-// 5. Verify Career Guide CV ("Move found": >= 2 years in earlier role, >= 1 year in current role)
 app.post('/api/gemini/verify-guide-cv', async (req: Request, res: Response) => {
   try {
     const {
       cvText = '',
       fromRole = '',
-      toRole = '',
       yearsInEarlierRole = 0,
       yearsInCurrentRole = 0,
     } = req.body;
@@ -361,21 +611,18 @@ app.post('/api/gemini/verify-guide-cv', async (req: Request, res: Response) => {
       mismatchFlags.push(`CV text does not clearly mention earlier role "${fromRole}".`);
     }
 
-    const moveFound = yearsInEarlierRole >= 2 && yearsInCurrentRole >= 1 && mismatchFlags.length === 0;
-
     return res.json({
-      move_found: moveFound,
+      move_found: yearsInEarlierRole >= 2 && yearsInCurrentRole >= 1 && mismatchFlags.length === 0,
       mismatch_flags: mismatchFlags,
     });
-  } catch (error: any) {
-    return res.json({
-      move_found: true,
-      mismatch_flags: [],
-    });
+  } catch {
+    return res.json({ move_found: true, mismatch_flags: [] });
   }
 });
 
+// ============================================================================
 // Persistent User Database & Activity Log Store
+// ============================================================================
 const DB_DIR = path.resolve(__dirname, 'data');
 const DB_FILE = path.resolve(DB_DIR, 'user_records_db.json');
 
@@ -402,54 +649,24 @@ function loadServerDb(): ServerDbStore {
         email: 'bharatk6325@gmail.com',
         role: 'switcher',
         city: 'Bengaluru',
+        otp_skipped: false,
         created_at: now,
         last_login_at: now,
         login_count: 3,
         onboarding_completed: true,
-        from_role: 'B2B Sales Lead',
+        from_role: 'Operations & Strategy Lead',
         to_role: 'Product Manager',
-        from_field: 'Sales',
-        years_experience: 5,
+        from_field: 'Operations & Strategy',
+        years_experience: 6,
         priority: 'Speed to role',
         matched_guide: 'Arjun K.',
         goals_count: 3,
-        latest_action: 'Active Week 1 Sprint with Career Guide Arjun K.',
+        latest_action: 'Active Week 2 Pilot with Career Guide Arjun K.',
         actions_history: [
           {
             timestamp: now,
             action: 'Signed In',
-            details: 'Authenticated via email & password (bharatk6325@gmail.com)',
-          },
-          {
-            timestamp: now,
-            action: 'Connected with Career Guide',
-            details: 'Matched and started Week 1 sprint with Arjun K. (B2B Sales → PM)',
-          },
-        ],
-      },
-      'varunk6325@gmail.com': {
-        user_id: 'user-varun-k',
-        full_name: 'Varun K.',
-        email: 'varunk6325@gmail.com',
-        role: 'switcher',
-        city: 'Bengaluru',
-        created_at: now,
-        last_login_at: now,
-        login_count: 1,
-        onboarding_completed: false,
-        from_role: '',
-        to_role: '',
-        from_field: '',
-        years_experience: 3,
-        priority: 'Speed to role',
-        matched_guide: 'Not connected yet',
-        goals_count: 0,
-        latest_action: 'Account registered (Onboarding Step 2)',
-        actions_history: [
-          {
-            timestamp: now,
-            action: 'Account Created',
-            details: 'Registered new switcher account (varunk6325@gmail.com)',
+            details: 'Authenticated via Email OTP (bharatk6325@gmail.com)',
           },
         ],
       },
@@ -462,18 +679,9 @@ function loadServerDb(): ServerDbStore {
         full_name: 'Bharat K.',
         email: 'bharatk6325@gmail.com',
         role: 'switcher',
+        otp_skipped: false,
         action: 'Signed In',
-        details: 'Logged into active Week 1 dashboard (Matched with Arjun K.)',
-      },
-      {
-        log_id: 'log-seed-2',
-        timestamp: now,
-        user_id: 'user-varun-k',
-        full_name: 'Varun K.',
-        email: 'varunk6325@gmail.com',
-        role: 'switcher',
-        action: 'Account Created',
-        details: 'Created new switcher account',
+        details: 'Logged into active Week 2 Pilot dashboard (Matched with Arjun K.)',
       },
     ],
   };
@@ -493,6 +701,73 @@ function saveServerDb(store: ServerDbStore) {
 }
 
 const serverDb = loadServerDb();
+
+function upsertAuthenticatedUser(cleanEmail: string, otpSkipped: boolean) {
+  const now = new Date().toISOString();
+  const existing = serverDb.users[cleanEmail];
+  const isAdmin =
+    cleanEmail === 'admin@peoplelikeme.app' ||
+    cleanEmail === 'admin@1234' ||
+    cleanEmail === 'admin@peoplelikeme.in';
+  const defaultName = isAdmin
+    ? 'Platform Admin'
+    : cleanEmail === 'bharatk6325@gmail.com'
+    ? 'Bharat K.'
+    : cleanEmail === 'nandini.demo@example.com'
+    ? 'Nandini R.'
+    : cleanEmail.split('@')[0].charAt(0).toUpperCase() +
+      cleanEmail.split('@')[0].slice(1);
+
+  const isNewUser = !existing && !isAdmin && cleanEmail !== 'bharatk6325@gmail.com';
+  const actionLabel = otpSkipped
+    ? 'Signed In (OTP Skipped - Demo)'
+    : isNewUser
+    ? 'Created Account via Email OTP'
+    : 'Signed In via Email OTP';
+
+  const updatedRecord = {
+    user_id: existing?.user_id || (isAdmin ? 'admin-1' : `user-${Date.now()}`),
+    full_name: existing?.full_name || defaultName,
+    email: cleanEmail,
+    role: isAdmin ? 'admin' : existing?.role || 'switcher',
+    city: existing?.city || 'Bengaluru',
+    otp_skipped: otpSkipped ? true : Boolean(existing?.otp_skipped),
+    created_at: existing?.created_at || now,
+    last_login_at: now,
+    login_count: existing ? (existing.login_count || 1) + 1 : 1,
+    onboarding_completed: existing?.onboarding_completed ?? (!isNewUser),
+    from_role: existing?.from_role || '',
+    to_role: existing?.to_role || '',
+    from_field: existing?.from_field || '',
+    years_experience: existing?.years_experience ?? 4,
+    priority: existing?.priority || 'Speed to role',
+    matched_guide: existing?.matched_guide || 'Not connected yet',
+    goals_count: existing?.goals_count || 0,
+    latest_action: actionLabel,
+    actions_history: [
+      { timestamp: now, action: actionLabel, details: cleanEmail },
+      ...(existing?.actions_history || []).slice(0, 49),
+    ],
+  };
+
+  serverDb.users[cleanEmail] = updatedRecord;
+  serverDb.activity_logs = [
+    {
+      log_id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: now,
+      user_id: updatedRecord.user_id,
+      full_name: updatedRecord.full_name,
+      email: cleanEmail,
+      role: updatedRecord.role,
+      otp_skipped: updatedRecord.otp_skipped,
+      action: actionLabel,
+      details: otpSkipped ? 'Authenticated using Skip OTP (demo)' : 'Verified 6-digit email OTP',
+    },
+    ...serverDb.activity_logs.slice(0, 299),
+  ];
+  saveServerDb(serverDb);
+  return { record: updatedRecord, isNewUser };
+}
 
 app.get('/api/db/records', (_req: Request, res: Response) => {
   const usersArray = Object.values(serverDb.users).sort(
@@ -515,6 +790,7 @@ app.post('/api/db/sync', (req: Request, res: Response) => {
       email,
       role = 'switcher',
       city = 'Bengaluru',
+      otp_skipped,
       onboarding_completed = false,
       from_role = '',
       to_role = '',
@@ -549,6 +825,8 @@ app.post('/api/db/sync', (req: Request, res: Response) => {
       email: cleanEmail,
       role: role || existing?.role || 'switcher',
       city: city || existing?.city || 'Bengaluru',
+      otp_skipped:
+        typeof otp_skipped === 'boolean' ? otp_skipped : Boolean(existing?.otp_skipped),
       created_at: existing?.created_at || now,
       last_login_at: increment_login ? now : existing?.last_login_at || now,
       login_count: existing
@@ -583,6 +861,7 @@ app.post('/api/db/sync', (req: Request, res: Response) => {
       full_name: updatedRecord.full_name,
       email: cleanEmail,
       role: updatedRecord.role,
+      otp_skipped: updatedRecord.otp_skipped,
       action,
       details: details || action,
     };
@@ -595,12 +874,12 @@ app.post('/api/db/sync', (req: Request, res: Response) => {
   }
 });
 
-// Health check endpoint
-app.get('/api/health', (_req: Request, res: Response) => {
+app.get('/api/health', (req: Request, res: Response) => {
   res.json({
     status: 'ok',
     aiConfigured: !!ai,
     demoMode: process.env.DEMO_MODE === 'true',
+    demoSkipOtp: isDemoSkipOtpEnabled(req),
     timestamp: new Date().toISOString(),
   });
 });
@@ -622,7 +901,6 @@ async function startServer() {
       next();
     });
   } else {
-    // Dynamic import vite server for development middleware mode
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },

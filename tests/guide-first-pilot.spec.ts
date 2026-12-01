@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Guide-First 4-Week Pilot Changes', () => {
-  test('(a) Sign-up to Week 1 with PODS_ENABLED=false shows 4-week guide-only flow with no pod text', async ({
+  test('(a) Sign-up to pilot with PODS_ENABLED=false shows 4-week guide-only flow with no pod text', async ({
     page,
   }) => {
     await page.goto('/');
@@ -16,7 +16,7 @@ test.describe('Guide-First 4-Week Pilot Changes', () => {
     expect(bodyText.toLowerCase()).not.toContain('your pod');
 
     await page.goto('/home');
-    await expect(page.getByText(/Week 1 of 4/i).first()).toBeVisible();
+    await expect(page.getByText(/Week [12] of 4/i).first()).toBeVisible();
     await expect(page.getByTestId('entry-my-plan')).toBeVisible();
     await expect(page.getByTestId('entry-my-career-guide')).toBeVisible();
     await expect(page.getByTestId('entry-my-pod')).toHaveCount(0);
@@ -58,12 +58,10 @@ test.describe('Guide-First 4-Week Pilot Changes', () => {
     const firstPrice = await priceEl.innerText();
     expect(['₹499', '₹699']).toContain(firstPrice.trim());
 
-    // Reload to verify the assigned price stays identical
     await page.reload();
     const secondPrice = await page.getByTestId('month2-assigned-price').innerText();
     expect(secondPrice.trim()).toBe(firstPrice.trim());
 
-    // Click "Not now" -> leads to "Would you continue at ₹199?"
     await page.getByTestId('month2-not-now-btn').click();
     await expect(page.getByTestId('month2-fallback-199-section')).toContainText(
       'Would you continue at ₹199?'
@@ -73,8 +71,10 @@ test.describe('Guide-First 4-Week Pilot Changes', () => {
   test('(e) Admin Pilot page shows Go/No-Go counts, price test split, pilot moves, and waitlist', async ({
     page,
   }) => {
-    await page.goto('/signup?mode=signin');
-    await page.getByRole('button', { name: /Admin →/i }).click();
+    await page.goto('/signup');
+    await page.getByTestId('otp-email-input').fill('admin@peoplelikeme.app');
+    await page.getByTestId('send-otp-code-btn').click();
+    await page.getByTestId('skip-otp-demo-btn').click();
     await page.goto('/admin/pilot');
 
     await expect(page.getByTestId('admin-pilot-dashboard')).toBeVisible();

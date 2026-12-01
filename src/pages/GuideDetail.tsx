@@ -38,120 +38,120 @@ export const GuideDetail: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F1F5F2] dark:bg-[#122523] text-[#13231F] dark:text-[#E6EEEA] p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-bg text-ink p-4 sm:p-6 lg:p-8">
       <div className="max-w-2xl mx-auto space-y-8">
-        <header className="flex items-center justify-between pb-4 border-b border-[#D3DDD8] dark:border-[#2A403C]">
+        <header className="flex items-center justify-between pb-4 border-b border-border">
           <BrandMark />
           <Link
             to="/guides"
-            className="text-xs text-[#55665F] dark:text-[#A6B8B0] hover:text-[#13231F] dark:hover:text-[#E6EEEA] flex items-center gap-1"
+            className="text-sm text-muted hover:text-ink flex items-center gap-1.5"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" />
             <span>All guide matches</span>
           </Link>
         </header>
 
-        {/* Guide Profile Card */}
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 sm:p-8 space-y-6 shadow-xs">
-          {/* Header row */}
-          <div className="flex items-start justify-between gap-4">
+        <div className="bg-surface border border-border rounded-xl p-6 sm:p-8 space-y-6">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3">
               <InitialsAvatar firstName={guide.first_name} lastInitial={guide.last_initial} size="lg" />
               <div>
-                <h1 className="text-lg sm:text-xl font-semibold text-[#13231F] dark:text-[#E6EEEA]">
+                <h1 className="text-[20px] font-semibold text-ink">
                   {guide.first_name} {guide.last_initial}
                 </h1>
-                <p className="text-xs text-[#55665F] dark:text-[#A6B8B0] flex items-center gap-1 mt-0.5">
-                  <MapPin className="w-3.5 h-3.5" />
+                <p className="text-sm text-muted flex items-center gap-1 mt-0.5">
+                  <MapPin className="w-4 h-4" />
                   <span>{guide.city}</span>
                 </p>
               </div>
             </div>
 
-            {isCurrentlyFull ? (
-              <span
-                data-testid="guide-currently-full-badge"
-                className="text-xs px-3 py-1 rounded-full bg-[#A8432C]/15 text-[#A8432C] dark:text-[#E58C73] font-semibold flex items-center gap-1"
-              >
-                <AlertCircle className="w-3.5 h-3.5" />
-                <span>Currently full</span>
-              </span>
-            ) : (
-              <span className="text-xs px-2.5 py-1 rounded-full bg-[#2F7D5B]/10 text-[#2F7D5B] dark:text-[#5FBF8F] font-medium flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Verified guide</span>
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {guide.is_sample && (
+                <span className="text-sm px-2.5 py-1 rounded-full bg-primary-soft text-primary font-medium">
+                  Demo profile
+                </span>
+              )}
+              {isCurrentlyFull ? (
+                <span
+                  data-testid="guide-currently-full-badge"
+                  className="text-sm px-3 py-1 rounded-full bg-bg border border-danger/40 text-danger font-medium flex items-center gap-1"
+                >
+                  <AlertCircle className="w-4 h-4" />
+                  <span>Currently full</span>
+                </span>
+              ) : (
+                <span className="text-sm px-2.5 py-1 rounded-full bg-bg border border-border text-success font-medium flex items-center gap-1">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Verified guide</span>
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* Currently Full Banner if Guide has 2 active career changers (Section 4) */}
           {isCurrentlyFull && (
             <div
               data-testid="guide-currently-full-banner"
-              className="p-4 rounded-xl bg-[#A8432C]/10 border border-[#A8432C]/30 text-xs text-[#13231F] dark:text-[#E6EEEA] space-y-2"
+              className="p-4 rounded-xl bg-bg border border-danger/30 text-sm text-ink space-y-2"
             >
-              <p className="font-semibold text-[#A8432C] dark:text-[#E58C73]">
+              <p className="font-semibold text-danger">
                 Currently full (guiding 2 of 2 career changers)
               </p>
-              <p className="text-[#55665F] dark:text-[#A6B8B0]">
+              <p className="text-muted">
                 Each Career Guide supports at most two career changers at a time so every weekly 30-minute conversation stays personal and focused. Please choose another matched Career Guide.
               </p>
               <Link
                 to="/guides"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2D6B8F] dark:text-[#7FB6D6] hover:underline pt-1"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline pt-1"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-4 h-4" />
                 <span>Browse available Career Guides</span>
               </Link>
             </div>
           )}
 
-          {/* Move Line */}
-          <div className="p-3.5 rounded-xl bg-[#F1F5F2] dark:bg-[#122523] border border-[#D3DDD8]/60 dark:border-[#2A403C]">
-            <span className="text-[10px] font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0] tracking-wider">
-              Transition Path
+          <div className="p-4 rounded-xl bg-bg border border-border">
+            <span className="text-sm font-medium text-muted block">
+              Transition path
             </span>
-            <p className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] mt-0.5">
+            <p className="text-base font-semibold text-ink mt-0.5">
               {moveLine}
             </p>
           </div>
 
-          {/* Facts Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-            <div className="p-3 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C]">
-              <span className="text-[#55665F] dark:text-[#A6B8B0] block text-[11px]">Experience</span>
-              <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">{moveProf.years_experience} years prior</span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+            <div className="p-3 rounded-xl bg-bg border border-border">
+              <span className="text-muted block">Experience</span>
+              <span className="font-medium text-ink">{moveProf.years_experience} years prior</span>
             </div>
-            <div className="p-3 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C]">
-              <span className="text-[#55665F] dark:text-[#A6B8B0] block text-[11px]">Time since move</span>
-              <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">{moveProf.years_since_move} years</span>
+            <div className="p-3 rounded-xl bg-bg border border-border">
+              <span className="text-muted block">Time since move</span>
+              <span className="font-medium text-ink">{moveProf.years_since_move} years</span>
             </div>
-            <div className="p-3 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] col-span-2 sm:col-span-1">
-              <span className="text-[#55665F] dark:text-[#A6B8B0] block text-[11px]">Company type</span>
-              <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">{moveProf.from_company_type || 'Tech startup'}</span>
+            <div className="p-3 rounded-xl bg-bg border border-border col-span-2 sm:col-span-1">
+              <span className="text-muted block">Environment</span>
+              <span className="font-medium text-ink">{moveProf.from_company_type || 'Growth org'}</span>
             </div>
           </div>
 
-          {/* Story Narrative */}
           <div className="space-y-2">
-            <h2 className="text-xs uppercase font-semibold tracking-wider text-[#55665F] dark:text-[#A6B8B0]">
+            <h2 className="text-sm font-semibold text-muted">
               Their story &amp; how they made the change
             </h2>
-            <p className="text-sm text-[#13231F] dark:text-[#E6EEEA] leading-relaxed">
-              {moveProf.story || 'Transitioned into product management and learned how to translate non-traditional backgrounds into strengths.'}
+            <p className="text-base text-ink leading-relaxed">
+              {moveProf.story || 'Transitioned across fields and learned how to translate prior domain strengths into real outcomes.'}
             </p>
           </div>
 
-          {/* Request Form */}
           {!isCurrentlyFull && (
-            <form onSubmit={handleSubmit} className="pt-6 border-t border-[#D3DDD8] dark:border-[#2A403C] space-y-4">
+            <form onSubmit={handleSubmit} className="pt-6 border-t border-border space-y-4">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-[#13231F] dark:text-[#E6EEEA]">
+                  <label className="text-sm font-medium text-ink">
                     Include a note with your request
                   </label>
-                  <span className="text-[11px] text-[#55665F] dark:text-[#A6B8B0] flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
+                  <span className="text-sm text-muted flex items-center gap-1">
+                    <Clock className="w-4 h-4" />
                     <span>48-hour response rule</span>
                   </span>
                 </div>
@@ -160,22 +160,22 @@ export const GuideDetail: React.FC = () => {
                   onChange={(e) => setNote(e.target.value)}
                   rows={4}
                   required
-                  className="w-full px-3.5 py-2.5 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-[#13231F] dark:text-[#E6EEEA] text-sm focus:bg-white dark:focus:bg-[#0E1E1D] resize-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-bg text-ink text-sm resize-none"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-full bg-[#102A2E] hover:bg-[#193d43] dark:bg-[#F2B134] dark:hover:bg-[#e0a32e] text-white dark:text-[#102A2E] text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
+                className="w-full py-3 rounded-xl bg-primary hover:opacity-95 text-white text-base font-medium flex items-center justify-center gap-2 transition-opacity cursor-pointer"
               >
                 <span>Request {guide.first_name} as your Career Guide</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-5 h-5" />
               </button>
             </form>
           )}
         </div>
 
-        <p className="text-[11px] text-center text-[#55665F] dark:text-[#A6B8B0]">
+        <p className="text-sm text-center text-muted">
           If {guide.first_name} doesn&apos;t respond within 48 hours, we&apos;ll automatically rematch you with your next best option.
         </p>
       </div>

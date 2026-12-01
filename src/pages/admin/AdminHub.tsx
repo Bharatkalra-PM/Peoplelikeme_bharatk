@@ -32,26 +32,26 @@ export const AdminHub: React.FC = () => {
   if (currentUser?.role !== 'admin') {
     return (
       <div className="max-w-lg mx-auto py-12 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-[#A8432C]/15 text-[#A8432C] dark:text-[#E58C73] mx-auto flex items-center justify-center">
+        <div className="w-12 h-12 rounded-xl bg-surface border border-border text-danger mx-auto flex items-center justify-center">
           <Shield className="w-6 h-6" />
         </div>
-        <h1 className="font-heading text-2xl text-[#13231F] dark:text-[#E6EEEA]">
+        <h1 className="text-[28px] font-semibold text-ink">
           Admin access required
         </h1>
-        <p className="text-xs sm:text-sm text-[#55665F] dark:text-[#A6B8B0]">
+        <p className="text-sm text-muted">
           The `/admin` moderation queue is restricted to users with the Admin role.
         </p>
         <div className="flex items-center justify-center gap-3 pt-2">
           <button
             type="button"
             onClick={() => switchUser('admin')}
-            className="px-5 py-2.5 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-semibold cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-medium cursor-pointer"
           >
             Switch to Admin Role
           </button>
           <Link
             to="/home"
-            className="px-5 py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium"
+            className="px-5 py-2.5 rounded-xl border border-border bg-bg text-sm font-medium text-ink"
           >
             Back to Home
           </Link>
@@ -64,42 +64,40 @@ export const AdminHub: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      <div className="pb-2 border-b border-[#D3DDD8] dark:border-[#2A403C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pb-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#8A5A00] dark:text-[#F2B134]">
+          <div className="inline-flex items-center gap-1.5 text-sm font-medium text-primary">
             <Shield className="w-4 h-4" />
-            <span>Internal Moderation &amp; Pilot Hub (Admin Role Only)</span>
+            <span>Internal Moderation &amp; Pilot Hub</span>
           </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-normal text-[#13231F] dark:text-[#E6EEEA] mt-1">
+          <h1 className="text-[28px] leading-tight font-semibold text-ink mt-1">
             Admin Dashboard &amp; Pilot Go/No-Go
           </h1>
-          <p className="text-xs sm:text-sm text-[#55665F] dark:text-[#A6B8B0] mt-0.5">
-            Track 4-week pilot Go/No-Go measures, Month 2 price test, pilot moves, waitlist, and Career Guide approvals.
+          <p className="text-sm text-muted mt-0.5">
+            Track 4-week pilot Go/No-Go measures, Month 2 price test, pilot moves, OTP skipped accounts, and Career Guide approvals.
           </p>
         </div>
 
         <Link
           to="/admin/pilot"
-          className="self-start sm:self-auto px-4 py-2 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-semibold"
+          className="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium"
         >
-          Open Dedicated Pilot Page →
+          Open Dedicated Pilot Page
         </Link>
       </div>
 
-      {/* Section 9: Embedded Pilot Go/No-Go Dashboard, Price Test Split, Pilot Moves & Waitlist */}
       <AdminPilot embedded />
 
       <DatabaseRecords embedded />
 
-      {/* Career Guide Applications Queue */}
       <section className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-[#2F7D5B] dark:text-[#5FBF8F]" />
+          <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+            <UserCheck className="w-5 h-5 text-primary" />
             <span>Career Guide Applications ({guideApplications.length})</span>
           </h2>
-          <span className="text-xs text-[#55665F] dark:text-[#A6B8B0]">
-            Automatic checks: LinkedIn connected • Email verified • Move found (&ge;2y earlier, &ge;1y current)
+          <span className="text-sm text-muted">
+            Automatic checks: LinkedIn connected · Email verified · Move found (&ge;2y earlier, &ge;1y current)
           </span>
         </div>
 
@@ -111,12 +109,12 @@ export const AdminHub: React.FC = () => {
 
             const statusBadge =
               app.status === 'approved'
-                ? 'bg-[#2F7D5B]/15 text-[#2F7D5B] dark:text-[#5FBF8F]'
+                ? 'bg-bg border border-border text-success'
                 : app.status === 'needs_more_info'
-                ? 'bg-[#F2B134]/20 text-[#8A5A00] dark:text-[#F2B134]'
+                ? 'bg-bg border border-border text-warning'
                 : app.status === 'rejected'
-                ? 'bg-[#A8432C]/15 text-[#A8432C] dark:text-[#E58C73]'
-                : 'bg-[#2D6B8F]/15 text-[#2D6B8F] dark:text-[#89BBD6]';
+                ? 'bg-bg border border-border text-danger'
+                : 'bg-primary-soft text-primary';
 
             const statusText =
               app.status === 'approved'
@@ -131,103 +129,100 @@ export const AdminHub: React.FC = () => {
               <div
                 key={app.id}
                 data-testid={`admin-application-${app.id}`}
-                className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 space-y-4 shadow-xs"
+                className="bg-surface border border-border rounded-xl p-6 space-y-4"
               >
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                   <div className="flex items-center gap-3">
                     <InitialsAvatar firstName={firstName} lastInitial={lastInitial} size="md" />
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-base font-semibold text-[#13231F] dark:text-[#E6EEEA]">
+                        <h3 className="text-base font-semibold text-ink">
                           {app.full_name}
                         </h3>
-                        <span className="text-xs text-[#55665F] dark:text-[#A6B8B0]">
-                          ({app.email} • {app.city})
+                        <span className="text-sm text-muted">
+                          ({app.email} · {app.city})
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-[#13231F] dark:text-[#E6EEEA] mt-0.5">
-                        {app.from_role} ({app.years_in_earlier_role} yrs) → {app.to_role} ({app.years_in_current_role} yrs) • Took {app.how_long_it_took}
+                      <p className="text-sm font-medium text-ink mt-0.5">
+                        {app.from_role} ({app.years_in_earlier_role} yrs) → {app.to_role} ({app.years_in_current_role} yrs) · Took {app.how_long_it_took}
                       </p>
                     </div>
                   </div>
 
                   <span
                     data-testid={`admin-app-status-${app.id}`}
-                    className={`text-xs font-semibold px-3 py-1 rounded-full ${statusBadge}`}
+                    className={`text-sm font-medium px-3 py-1 rounded-full ${statusBadge}`}
                   >
                     {statusText}
                   </span>
                 </div>
 
-                {/* Automatic Checks Row */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3.5 rounded-xl bg-[#F1F5F2] dark:bg-[#122523] border border-[#D3DDD8]/60 dark:border-[#2A403C] text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3.5 rounded-xl bg-bg border border-border text-sm">
                   <div className="flex items-center gap-2">
                     {(app.checks?.linkedin_connected ?? (app as any).linkedin_connected) ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#2F7D5B] dark:text-[#5FBF8F] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                     ) : (
-                      <XCircle className="w-4 h-4 text-[#A8432C] dark:text-[#E58C73] shrink-0" />
+                      <XCircle className="w-4 h-4 text-danger shrink-0" />
                     )}
-                    <span className="font-medium">
-                      LinkedIn connected: {(app.checks?.linkedin_connected ?? (app as any).linkedin_connected) ? 'Yes' : 'No'}
+                    <span className="font-medium text-ink">
+                      LinkedIn: {(app.checks?.linkedin_connected ?? (app as any).linkedin_connected) ? 'Yes' : 'No'}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {(app.checks?.email_verified ?? (app as any).work_email_verified) ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#2F7D5B] dark:text-[#5FBF8F] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                     ) : (
-                      <XCircle className="w-4 h-4 text-[#A8432C] dark:text-[#E58C73] shrink-0" />
+                      <XCircle className="w-4 h-4 text-danger shrink-0" />
                     )}
-                    <span className="font-medium">
+                    <span className="font-medium text-ink">
                       Email verified: {(app.checks?.email_verified ?? (app as any).work_email_verified) ? 'Yes' : 'No'}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {(app.checks?.move_found ?? (app as any).move_found_check) ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#2F7D5B] dark:text-[#5FBF8F] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                     ) : (
-                      <AlertTriangle className="w-4 h-4 text-[#A8432C] dark:text-[#E58C73] shrink-0" />
+                      <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
                     )}
-                    <span className="font-medium">
+                    <span className="font-medium text-ink">
                       Move found: {(app.checks?.move_found ?? (app as any).move_found_check) ? 'Verified (≥2y / ≥1y)' : 'Flagged (<2y or <1y)'}
                     </span>
                   </div>
                 </div>
 
-                {/* Story & CV */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3.5 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] space-y-1.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#55665F] dark:text-[#A6B8B0]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                  <div className="p-3.5 rounded-xl bg-bg border border-border space-y-1.5">
+                    <span className="text-muted font-medium block">
                       Your move, in your words
                     </span>
-                    <p className="text-[#13231F] dark:text-[#E6EEEA] leading-relaxed">
+                    <p className="text-ink leading-relaxed">
                       &ldquo;{(app.story ?? (app as any).story_in_words)}&rdquo;
                     </p>
-                    <p className="text-[#55665F] dark:text-[#A6B8B0] pt-1">
-                      <strong>What they&apos;d do differently:</strong> {(app.what_would_do_differently ?? (app as any).what_do_differently)}
+                    <p className="text-muted pt-1">
+                      <strong className="text-ink">What they&apos;d do differently:</strong> {(app.what_would_do_differently ?? (app as any).what_do_differently)}
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] space-y-1.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#55665F] dark:text-[#A6B8B0] flex items-center gap-1">
-                      <FileText className="w-3 h-3" />
+                  <div className="p-3.5 rounded-xl bg-bg border border-border space-y-1.5">
+                    <span className="text-muted font-medium flex items-center gap-1">
+                      <FileText className="w-4 h-4" />
                       <span>Uploaded CV ({app.cv_file_name})</span>
                     </span>
-                    <p className="text-[#13231F] dark:text-[#E6EEEA] leading-relaxed">
+                    <p className="text-ink leading-relaxed">
                       {(app.cv_text ?? (app as any).cv_text_summary)}
                     </p>
                   </div>
                 </div>
 
-                {/* Three Action Buttons: Approve, Reject, Ask for more */}
-                <div className="pt-2 border-t border-[#D3DDD8]/60 dark:border-[#2A403C] flex items-center justify-end gap-2.5 flex-wrap">
+                <div className="pt-2 border-t border-border flex items-center justify-end gap-2.5 flex-wrap">
                   <button
                     type="button"
                     onClick={() => approveGuideApplication(app.id)}
-                    className="px-4 py-2 rounded-full bg-[#2F7D5B] hover:bg-[#25664a] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-primary bg-primary-soft text-primary text-sm font-medium flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Check className="w-3.5 h-3.5" />
+                    <Check className="w-4 h-4" />
                     <span>Approve</span>
                   </button>
 
@@ -239,18 +234,18 @@ export const AdminHub: React.FC = () => {
                         'Please share a little more detail on your current role responsibilities and CV dates.'
                       )
                     }
-                    className="px-4 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523] text-xs font-medium text-[#8A5A00] dark:text-[#F2B134] flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink flex items-center gap-1.5 cursor-pointer"
                   >
-                    <HelpCircle className="w-3.5 h-3.5" />
+                    <HelpCircle className="w-4 h-4" />
                     <span>Ask for more</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => rejectGuideApplication(app.id)}
-                    className="px-4 py-2 rounded-full border border-[#A8432C]/40 hover:bg-[#A8432C]/10 text-xs font-medium text-[#A8432C] dark:text-[#E58C73] flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-danger/40 hover:bg-bg text-sm font-medium text-danger flex items-center gap-1.5 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" />
                     <span>Reject</span>
                   </button>
                 </div>
@@ -260,20 +255,19 @@ export const AdminHub: React.FC = () => {
         </div>
       </section>
 
-      {/* Reports Review Section */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[#A8432C] dark:text-[#E58C73]" />
+          <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+            <ShieldAlert className="w-5 h-5 text-danger" />
             <span>Community Reports ({activeReports.length})</span>
           </h2>
-          <span className="text-xs text-[#55665F] dark:text-[#A6B8B0]">
+          <span className="text-sm text-muted">
             Reported accounts are automatically paused pending review
           </span>
         </div>
 
         {activeReports.length === 0 ? (
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 text-center text-xs text-[#55665F] dark:text-[#A6B8B0]">
+          <div className="bg-surface border border-border rounded-xl p-6 text-center text-sm text-muted">
             No pending community reports.
           </div>
         ) : (
@@ -281,33 +275,33 @@ export const AdminHub: React.FC = () => {
             {activeReports.map((rep) => (
               <div
                 key={rep.id}
-                className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-3 shadow-xs"
+                className="bg-surface border border-border rounded-xl p-5 space-y-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#A8432C]/10 text-[#A8432C] dark:text-[#E58C73]">
+                  <span className="text-sm font-medium px-2.5 py-0.5 rounded-full bg-bg border border-danger/40 text-danger">
                     {rep.reason}
                   </span>
-                  <span className="text-[11px] text-[#55665F] dark:text-[#A6B8B0]">
+                  <span className="text-sm text-muted">
                     {new Date(rep.created_at).toLocaleDateString()}
                   </span>
                 </div>
 
-                <p className="text-xs text-[#13231F] dark:text-[#E6EEEA]">
+                <p className="text-sm text-ink">
                   <strong>Reported Member:</strong> {rep.reported_name}
                 </p>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#D3DDD8]/60 dark:border-[#2A403C]">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
                   <button
                     type="button"
                     onClick={() => resolveReport(rep.id, 'dismiss')}
-                    className="px-4 py-1.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium hover:bg-[#F1F5F2] dark:hover:bg-[#122523] cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl border border-border bg-bg text-sm font-medium text-ink cursor-pointer"
                   >
                     Dismiss report
                   </button>
                   <button
                     type="button"
                     onClick={() => resolveReport(rep.id, 'pause_user')}
-                    className="px-4 py-1.5 rounded-full bg-[#A8432C] hover:bg-[#8e3825] text-white text-xs font-medium cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-danger text-white text-sm font-medium cursor-pointer"
                   >
                     Confirm &amp; keep paused
                   </button>

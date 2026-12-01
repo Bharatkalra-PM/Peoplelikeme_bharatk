@@ -1,53 +1,63 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-serif: 'Source Serif 4', Georgia, serif;
-  --font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-
 :root {
-  --color-bg: #F1F5F2;
-  --color-surface: #FFFFFF;
-  --color-ink: #13231F;
-  --color-soft: #55665F;
-  --color-line: #D3DDD8;
-  --color-dark: #102A2E;
-  --color-accent: #F2B134;
-  --color-accent-text: #8A5A00;
-  --color-good: #2F7D5B;
-  --color-info: #2D6B8F;
-  --color-warn: #A8432C;
+  --color-bg: #FFFFFF;
+  --color-surface: #F7F6FB;
+  --color-border: #E6E3EF;
+  --color-ink: #16141F;
+  --color-muted: #5F5B6E;
+  --color-primary: #5B4BDB;
+  --color-primary-soft: #EEEBFC;
+  --color-success: #1F8A5B;
+  --color-warning: #B26A00;
+  --color-danger: #C4372B;
 }
 
 .dark {
-  --color-bg: #122523;
-  --color-surface: #0E1E1D;
-  --color-ink: #E6EEEA;
-  --color-soft: #A6B8B0;
-  --color-line: #2A403C;
-  --color-dark: #0B1D20;
-  --color-accent: #F2B134;
-  --color-accent-text: #F2B134;
-  --color-good: #5FBF8F;
-  --color-info: #7FB6D6;
-  --color-warn: #E58C73;
+  --color-bg: #0F0E14;
+  --color-surface: #17151F;
+  --color-border: #2A2735;
+  --color-ink: #F2F0F7;
+  --color-muted: #A9A4B8;
+  --color-primary: #9D92F2;
+  --color-primary-soft: #262142;
+  --color-success: #4CC38A;
+  --color-warning: #F0B35B;
+  --color-danger: #F07A6F;
+}
+
+@theme inline {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-border: var(--color-border);
+  --color-ink: var(--color-ink);
+  --color-muted: var(--color-muted);
+  --color-primary: var(--color-primary);
+  --color-primary-soft: var(--color-primary-soft);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-danger: var(--color-danger);
 }
 
 body {
   background-color: var(--color-bg);
   color: var(--color-ink);
-  font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   margin: 0;
   padding: 0;
   min-height: 100vh;
 }
 
-h1, h2, h3, .font-heading {
-  font-family: 'Source Serif 4', Georgia, serif;
+h1, h2, h3, h4, .font-heading {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -0.015em;
 }
 
-/* Ensure all interactive buttons, links, and triggers display pointer cursor */
 button,
 a,
 [role="button"],
@@ -63,10 +73,9 @@ label[for] {
 button:disabled,
 [role="button"][aria-disabled="true"],
 input:disabled {
-  cursor: not-allowed;
+  cursor: not-allowed !important;
 }
 
-/* Custom scrollbars that feel calm */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -75,12 +84,11 @@ input:disabled {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-line);
+  background: var(--color-border);
   border-radius: 9999px;
 }
 
-/* Clean focus states */
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }

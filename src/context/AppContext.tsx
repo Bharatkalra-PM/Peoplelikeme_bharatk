@@ -22,8 +22,10 @@ import {
 } from '../types';
 import {
   DEFAULT_DEMO_SWITCHER,
+  DEMO_LAW_CHANGER,
   DEMO_SAMPLE_GUIDES,
   DEMO_SAMPLE_PODS,
+  NON_PRODUCT_DEMO_GUIDES,
   SEED_GUIDE_APPLICATIONS,
   SEED_GUIDES,
   SEED_POD_MEMBERS,
@@ -33,11 +35,13 @@ import {
 } from '../data/seedData';
 import {
   calculateCurrentWeek,
+  createDefaultBaseline,
   draftPersonalMilestones,
   formatMoveLine,
   rankGuides,
 } from '../lib/matching';
 import { generateJitsiUrl } from '../lib/calendar';
+import { loadIncludeDemoGuides, saveIncludeDemoGuides } from '../lib/pilotConfig';
 
 export interface DetailChipsState {
   from_role: string;
@@ -59,17 +63,23 @@ interface AppContextType {
   toggleTheme: () => void;
   demoMode: boolean;
   setDemoMode: (enabled: boolean) => void;
+  includeDemoGuides: boolean;
+  setIncludeDemoGuides: (enabled: boolean) => void;
+  nextCallAgendaItems: string[];
+  askGuideAboutItem: (itemTitle: string) => void;
   // Auth & Role Switching
   login: (
     email: string,
     role: 'switcher' | 'guide' | 'admin',
     name?: string,
-    isNewUser?: boolean
+    isNewUser?: boolean,
+    otpSkipped?: boolean
   ) => { isReturning: boolean; targetRoute: string };
   logout: () => void;
   switchUser: (
     type:
       | 'switcher_priya'
+      | 'demo_law_changer'
       | 'new_switcher'
       | 'guide_arjun'
       | 'guide_dev'
@@ -211,7 +221,85 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'plm_app_state_v4';
+const STORAGE_KEY = 'plm_app_state_v5';
+
+const SEEDED_BHARAT_MILESTONES: Milestone[] = [
+  {
+    id: 'ms-b-1',
+    week: 1,
+    title: 'Audit transferable strengths & align 4-week plan with Career Guide',
+    description: 'Review prior operations & strategy wins and agree on target product stages.',
+    completed: true,
+    completed_week: 1,
+    guide_note: 'Strong operational P&L stories — lead with marketplace supply metrics.',
+    status_history: [
+      { status: 'Planned for Week 1', changed_at: '2025-03-01T09:00:00Z' },
+      { status: 'Completed in Week 1', changed_at: '2025-03-05T18:30:00Z' },
+    ],
+  },
+  {
+    id: 'ms-b-2',
+    week: 1,
+    title: 'Shortlist 15 target product teams where ops context is an advantage',
+    description: 'Map Series B–D fintech, logistics, and B2B workflow companies.',
+    completed: true,
+    completed_week: 1,
+    guide_note: 'Prioritised top 8 warm-intro companies from our call.',
+    status_history: [
+      { status: 'Planned for Week 1', changed_at: '2025-03-01T09:00:00Z' },
+      { status: 'Completed in Week 1', changed_at: '2025-03-07T16:00:00Z' },
+    ],
+  },
+  {
+    id: 'ms-b-3',
+    week: 2,
+    title: 'Reframe CV & LinkedIn narrative for Product Manager hiring managers',
+    description: 'Rewrite top 6 bullets around user problem, trade-offs, and measurable adoption.',
+    completed: false,
+    guide_note: 'Bring draft v2 to Wednesday’s call so we can tighten the top summary.',
+    status_history: [{ status: 'Planned for Week 2', changed_at: '2025-03-01T09:00:00Z' }],
+  },
+  {
+    id: 'ms-b-4',
+    week: 3,
+    title: 'Complete 1 practical product teardown & send 5 warm outreach notes',
+    description: 'Publish a concise 2-page workflow teardown and share with hiring peers.',
+    completed: false,
+    guide_note: 'Pick an internal ops-to-product bottleneck you solved firsthand.',
+    status_history: [{ status: 'Planned for Week 3', changed_at: '2025-03-01T09:00:00Z' }],
+  },
+  {
+    id: 'ms-b-5',
+    week: 4,
+    title: 'Run live 30-min mock product interview & story drill with Career Guide',
+    description: 'Practice product sense and execution questions under timed conditions.',
+    completed: false,
+    guide_note: 'We will do 20 mins live case + 10 mins direct feedback.',
+    status_history: [{ status: 'Planned for Week 4', changed_at: '2025-03-01T09:00:00Z' }],
+  },
+];
+
+const SEEDED_BHARAT_PLAN: SprintPlan = {
+  id: 'plan-default-1',
+  switcher_id: 'user-bharat-k',
+  guide_id: 'guide-arjun-k',
+  status: 'finalised',
+  milestones: SEEDED_BHARAT_MILESTONES,
+  baseline: {
+    finalised_at: '2025-03-02T18:30:00Z',
+    finalised_in_week: 1,
+    milestone_target_weeks: [1, 1, 2, 3, 4],
+    planned_goals_per_week: { 1: 2, 2: 2, 3: 2, 4: 2 },
+  },
+  suggested_goals: {
+    1: ['Confirm the first Career Guide conversation', 'Set this week’s goals'],
+    2: [
+      'Rewrite top 4 CV bullets into product outcome format',
+      'Shortlist 10 hiring managers for warm outreach',
+    ],
+  },
+  updated_at: new Date().toISOString(),
+};
 
 function loadSavedState<T>(key: string, fallback: T): T {
   try {
@@ -292,9 +380,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     loadSavedState('draftedProfile', null)
   );
 
+  const [includeDemoGuides, setIncludeDemoGuidesState] = useState<boolean>(() =>
+    loadIncludeDemoGuides()
+  );
+  const setIncludeDemoGuides = (enabled: boolean) => {
+    setIncludeDemoGuidesState(enabled);
+    saveIncludeDemoGuides(enabled);
+  };
+  const [nextCallAgendaItems, setNextCallAgendaItems] = useState<string[]>(() =>
+    loadSavedState('nextCallAgendaItems', ['Review CV top summary bullets for target role'])
+  );
+  const askGuideAboutItem = (itemTitle: string) => {
+    const note = `Ask about: ${itemTitle}`;
+    setNextCallAgendaItems((prev) => (prev.includes(note) ? prev : [...prev, note]));
+  };
+
   // Database collections
   const [guidesList, setGuidesList] = useState<SeedGuide[]>(() =>
-    loadSavedState('guidesList', SEED_GUIDES)
+    loadSavedState('guidesList', [...SEED_GUIDES, ...NON_PRODUCT_DEMO_GUIDES])
   );
   const [podsList, setPodsList] = useState<Pod[]>(() =>
     loadSavedState('podsList', SEED_PODS)
@@ -385,7 +488,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => loadSavedState('conversationRatings', [])
   );
 
-  // Active Rhythm & Sprint Plan
+  // Active Rhythm & Sprint Plan (Mid-pilot Week 2 of 4 seeded baseline)
   const [currentRhythm, setCurrentRhythm] = useState<Rhythm | null>(() =>
     loadSavedState('currentRhythm', {
       id: 'rhythm-bharat-1',
@@ -393,28 +496,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       guide_id: 'guide-arjun-k',
       pod_id: 'pod-pm-forming',
       start_date: new Date().toISOString().split('T')[0],
-      week: 1,
+      week: 2,
       status: 'active',
-      guide_slot: 'Wednesdays 6:30 PM (6:00 PM â€“ 8:00 PM)',
+      guide_slot: 'Wednesdays 6:30 PM',
     })
   );
 
   const [sprintPlan, setSprintPlan] = useState<SprintPlan | null>(() =>
-    loadSavedState('sprintPlan', {
-      id: 'plan-default-1',
-      switcher_id: 'user-bharat-k',
-      guide_id: 'guide-arjun-k',
-      status: 'draft',
-      milestones: draftPersonalMilestones(DEFAULT_DEMO_SWITCHER.move_profile),
-      suggested_goals: {
-        1: [
-          'Confirm the first Career Guide conversation',
-          'Set this weekâ€™s goals',
-          'Draft 3 transferable impact stories from your current role',
-        ],
-      },
-      updated_at: new Date().toISOString(),
-    })
+    loadSavedState('sprintPlan', SEEDED_BHARAT_PLAN)
   );
 
   const [sessions, setSessions] = useState<Session[]>(() =>
@@ -545,21 +634,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDemoModeState(enabled);
   };
 
-  // Pool of guides active based on DEMO_MODE (never mix sample people with real ones)
-  const activeGuidesPool = React.useMemo(() => {
-    if (demoMode) {
-      return DEMO_SAMPLE_GUIDES;
-    }
-    return guidesList.filter((g) => !g.profile.is_sample);
-  }, [demoMode, guidesList]);
-
   // Combined list of all real + sample guides so lookups by ID on /guides/:id NEVER fail
   const combinedGuidesList = React.useMemo(() => {
     const map = new Map<string, SeedGuide>();
     for (const g of guidesList) map.set(g.profile.id, g);
+    for (const ng of NON_PRODUCT_DEMO_GUIDES) map.set(ng.profile.id, ng);
     for (const sg of DEMO_SAMPLE_GUIDES) map.set(sg.profile.id, sg);
     return Array.from(map.values());
   }, [guidesList]);
+
+  // Pool of guides active based on Admin Demo Profiles switch
+  const activeGuidesPool = React.useMemo(() => {
+    const map = new Map<string, SeedGuide>();
+    for (const g of SEED_GUIDES) map.set(g.profile.id, g);
+    for (const ng of NON_PRODUCT_DEMO_GUIDES) map.set(ng.profile.id, ng);
+    for (const g of guidesList) map.set(g.profile.id, g);
+    const all = Array.from(map.values());
+    if (includeDemoGuides) {
+      return all;
+    }
+    return all.filter((g) => !g.profile.is_sample);
+  }, [includeDemoGuides, guidesList]);
 
   const setUserObjective = (objective: ObjectiveType) => {
     if (!currentUser) return;
@@ -655,7 +750,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currentUser?.city || detailChips.city || 'Bengaluru',
       activeGuidesPool,
       {
-        demoMode,
+        includeDemoProfiles: includeDemoGuides,
         excludeGuideIds: declinedGuideIds,
         maxResults: 5,
       }
@@ -667,6 +762,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     detailChips.city,
     activeGuidesPool,
     demoMode,
+    includeDemoGuides,
     declinedGuideIds,
   ]);
 
@@ -889,12 +985,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const toggleMilestoneComplete = (id: string) => {
     if (!sprintPlan) return;
+    const nowIso = new Date().toISOString();
+    const wk = currentRhythm?.week || 2;
     setSprintPlan({
       ...sprintPlan,
-      milestones: sprintPlan.milestones.map((m) =>
-        m.id === id ? { ...m, completed: !m.completed } : m
-      ),
-      updated_at: new Date().toISOString(),
+      milestones: sprintPlan.milestones.map((m) => {
+        if (m.id !== id) return m;
+        const nextCompleted = !m.completed;
+        return {
+          ...m,
+          completed: nextCompleted,
+          completed_week: nextCompleted ? wk : undefined,
+          status_history: [
+            ...(m.status_history || []),
+            {
+              status: nextCompleted
+                ? `Marked done in Week ${wk}`
+                : `Reopened in Week ${wk}`,
+              changed_at: nowIso,
+            },
+          ],
+        };
+      }),
+      updated_at: nowIso,
     });
   };
 
@@ -911,7 +1024,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           first_name: 'Claire',
           last_initial: 'W.',
           city: 'London',
-          avatar_color: '#2D6B8F',
+          avatar_color: '#5B4BDB',
           share_contact_with_pod: true,
         },
         move_line: 'B2B Sales â†’ Product Manager',
@@ -925,7 +1038,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           first_name: 'Rohit',
           last_initial: 'V.',
           city: 'Bengaluru',
-          avatar_color: '#8A5A00',
+          avatar_color: '#5B4BDB',
           share_contact_with_pod: false,
         },
         move_line: 'Account Management â†’ Product Manager',
@@ -1001,6 +1114,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSprintPlan({
       ...sprintPlan,
       milestones: [...sprintPlan.milestones, newMs].sort((a, b) => a.week - b.week),
+      baseline: sprintPlan.baseline
+        ? { ...sprintPlan.baseline, updated_in_week: currentRhythm?.week || 2 }
+        : undefined,
       updated_at: new Date().toISOString(),
     });
   };
@@ -1021,6 +1137,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           : m
       ),
+      baseline: sprintPlan.baseline
+        ? { ...sprintPlan.baseline, updated_in_week: currentRhythm?.week || 2 }
+        : undefined,
       updated_at: new Date().toISOString(),
     });
   };
@@ -1030,6 +1149,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSprintPlan({
       ...sprintPlan,
       milestones: sprintPlan.milestones.filter((m) => m.id !== id),
+      baseline: sprintPlan.baseline
+        ? { ...sprintPlan.baseline, updated_in_week: currentRhythm?.week || 2 }
+        : undefined,
       updated_at: new Date().toISOString(),
     });
   };
@@ -1052,9 +1174,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const finalisePlan = () => {
     if (!sprintPlan) return;
+    const wk = currentRhythm?.week || 1;
     setSprintPlan({
       ...sprintPlan,
       status: 'finalised',
+      baseline: sprintPlan.baseline || createDefaultBaseline(sprintPlan.milestones, wk),
       updated_at: new Date().toISOString(),
     });
   };
@@ -1161,9 +1285,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Goals
   const updateGoalStatus = (goalId: string, status: 'not_yet' | 'partly' | 'done') => {
+    const nowIso = new Date().toISOString();
     setGoals((prev) =>
       prev.map((g) =>
-        g.id === goalId ? { ...g, status, updated_at: new Date().toISOString() } : g
+        g.id === goalId
+          ? {
+              ...g,
+              status,
+              status_history: [
+                ...(g.status_history || []),
+                { status: `Status set to ${status.replace('_', ' ')}`, changed_at: nowIso },
+              ],
+              updated_at: nowIso,
+            }
+          : g
       )
     );
   };
@@ -1414,6 +1549,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         created_at: existing?.created_at || userObj.created_at || now,
         last_login_at: incrementLogin ? now : existing?.last_login_at || now,
         login_count: existing ? (existing.login_count || 1) + (incrementLogin ? 1 : 0) : 1,
+        otp_skipped: Boolean(userObj.otp_skipped || existing?.otp_skipped),
         onboarding_completed: Boolean(userObj.onboarding_completed || moveProf),
         from_role: moveProf?.from_role || detailChips.from_role || existing?.from_role || '',
         to_role: moveProf?.to_role || detailChips.to_role || existing?.to_role || '',
@@ -1505,7 +1641,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     email: string,
     role: 'switcher' | 'guide' | 'admin',
     name = 'User',
-    isNewUser?: boolean
+    isNewUser?: boolean,
+    otpSkipped = false
   ): { isReturning: boolean; targetRoute: string } => {
     const cleanEmail = email.trim().toLowerCase();
     const existingGuide = guidesList.find(
@@ -1523,7 +1660,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         full_name: 'Platform Admin',
         email: cleanEmail,
         city: 'London',
-        avatar_color: '#102A2E',
+        avatar_color: '#5B4BDB',
         share_contact_with_guide: true,
         share_contact_with_pod: true,
         created_at: new Date().toISOString(),
@@ -1570,7 +1707,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const allUsers: Record<string, any> = allUsersRaw ? JSON.parse(allUsersRaw) : {};
         const savedUser = allUsers[cleanEmail];
         if (savedUser && savedUser.profile) {
-          setCurrentUser(savedUser.profile);
+          const restoredProfile: Profile = otpSkipped
+            ? { ...savedUser.profile, otp_skipped: true }
+            : savedUser.profile;
+          setCurrentUser(restoredProfile);
           setCurrentMoveProfile(savedUser.moveProfile || null);
           setStoryAnswers(savedUser.storyAnswers || {});
           setBackgroundInfo(
@@ -1593,7 +1733,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const completed = Boolean(
             savedUser.profile.onboarding_completed || savedUser.moveProfile
           );
-          recordUserDatabaseEvent(savedUser.profile, 'Returning User Signed In', completed ? 'Restored saved move profile & dashboard' : 'Resumed onboarding flow', true, savedUser.moveProfile);
+          recordUserDatabaseEvent(restoredProfile, 'Returning User Signed In', completed ? 'Restored saved move profile & dashboard' : 'Resumed onboarding flow', true, savedUser.moveProfile);
           return {
             isReturning: completed,
             targetRoute:
@@ -1625,12 +1765,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       full_name: lastInit ? `${first} ${lastInit}` : first,
       email: cleanEmail,
       city: 'Bengaluru',
-      avatar_color: '#102A2E',
+      avatar_color: '#5B4BDB',
       share_contact_with_guide: false,
       share_contact_with_pod: false,
       created_at: new Date().toISOString(),
       status: 'active',
       verified: false,
+      otp_skipped: otpSkipped,
       onboarding_completed: false,
     };
 
@@ -1684,6 +1825,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const switchUser = (
     type:
       | 'switcher_priya'
+      | 'demo_law_changer'
       | 'new_switcher'
       | 'guide_arjun'
       | 'guide_dev'
@@ -1699,11 +1841,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         guide_id: 'guide-arjun-k',
         pod_id: 'pod-pm-forming',
         start_date: new Date().toISOString().split('T')[0],
-        week: 1,
+        week: 2,
         status: 'active',
         guide_slot: 'Wednesdays 6:30 PM',
       });
+      setSprintPlan(SEEDED_BHARAT_PLAN);
       setGoals(DEFAULT_DEMO_SWITCHER.goals);
+    } else if (type === 'demo_law_changer') {
+      setCurrentUser(DEMO_LAW_CHANGER.profile);
+      setCurrentMoveProfile(DEMO_LAW_CHANGER.move_profile);
+      setDetailChips({
+        from_role: 'Psychology Counsellor',
+        from_field: 'Psychology',
+        to_role: 'Law (CLAT or 3-year LLB)',
+        years_experience: 4,
+        dependants: 'None',
+        priority: 'Domain fit',
+        availability: [
+          'Weekday evenings (6:00 PM – 8:00 PM)',
+          'Weekend mornings (9:00 AM – 12:00 PM)',
+        ],
+        city: 'Delhi NCR',
+        constraints: ['Preparing alongside counselling practice'],
+        preferred_guide_gender: 'No preference',
+      });
+      const lawMilestones = draftPersonalMilestones(DEMO_LAW_CHANGER.move_profile).map(
+        (m, i) => ({
+          ...m,
+          completed: i < 2,
+          completed_week: i < 2 ? i + 1 : undefined,
+        })
+      );
+      setCurrentRhythm({
+        id: 'rhythm-nandini-1',
+        switcher_id: 'user-nandini-r',
+        guide_id: 'guide-advika-n',
+        pod_id: null,
+        start_date: new Date().toISOString().split('T')[0],
+        week: 2,
+        status: 'active',
+        guide_slot: 'Thursdays 7:00 PM',
+      });
+      setSprintPlan({
+        id: 'plan-law-1',
+        switcher_id: 'user-nandini-r',
+        guide_id: 'guide-advika-n',
+        status: 'finalised',
+        milestones: lawMilestones,
+        baseline: {
+          finalised_at: '2025-03-02T18:00:00Z',
+          finalised_in_week: 1,
+          milestone_target_weeks: [1, 2, 3, 4],
+          planned_goals_per_week: { 1: 2, 2: 2, 3: 2, 4: 2 },
+        },
+        suggested_goals: {
+          2: ['Take timed 3-year LLB mock test', 'Speak to two practising lawyers'],
+        },
+        updated_at: new Date().toISOString(),
+      });
+      setGoals(DEMO_LAW_CHANGER.goals);
     } else if (type === 'new_switcher') {
       login('varunk6325@gmail.com', 'switcher', 'Varun K.', true);
     } else if (type === 'guide_vikram') {
@@ -1724,7 +1920,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         full_name: 'Platform Admin',
         email: 'admin@peoplelikeme.app',
         city: 'London',
-        avatar_color: '#102A2E',
+        avatar_color: '#5B4BDB',
         share_contact_with_guide: true,
         share_contact_with_pod: true,
         created_at: new Date().toISOString(),
@@ -1789,7 +1985,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       email: appData.email,
       city: appData.city || 'Bengaluru',
       gender: appData.gender || 'Female',
-      avatar_color: '#102A2E',
+      avatar_color: '#5B4BDB',
       share_contact_with_guide: true,
       share_contact_with_pod: true,
       created_at: new Date().toISOString(),
@@ -1826,7 +2022,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           email: app.email,
           city: app.city || 'Bengaluru',
           gender: app.gender || 'Female',
-          avatar_color: '#2F7D5B',
+          avatar_color: '#5B4BDB',
           share_contact_with_guide: true,
           share_contact_with_pod: true,
           created_at: app.created_at,
@@ -2015,6 +2211,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleTheme,
         demoMode,
         setDemoMode,
+        includeDemoGuides,
+        setIncludeDemoGuides,
+        nextCallAgendaItems,
+        askGuideAboutItem,
         login,
         logout,
         switchUser,

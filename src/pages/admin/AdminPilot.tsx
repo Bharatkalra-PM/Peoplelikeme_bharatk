@@ -26,10 +26,11 @@ import {
   Plus,
   Check,
   BarChart3,
+  FlaskConical,
 } from 'lucide-react';
 
 export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
-  const { currentUser, switchUser } = useApp();
+  const { currentUser, switchUser, includeDemoGuides, setIncludeDemoGuides } = useApp();
 
   const [thresholds, setThresholds] = useState<PilotThresholds>(() =>
     loadPilotThresholds()
@@ -49,26 +50,26 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
   if (!embedded && currentUser?.role !== 'admin') {
     return (
       <div className="max-w-lg mx-auto py-12 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-[#A8432C]/15 text-[#A8432C] dark:text-[#E58C73] mx-auto flex items-center justify-center">
+        <div className="w-12 h-12 rounded-xl bg-surface border border-border text-danger mx-auto flex items-center justify-center">
           <Shield className="w-6 h-6" />
         </div>
-        <h1 className="font-heading text-2xl text-[#13231F] dark:text-[#E6EEEA]">
+        <h1 className="text-[28px] font-semibold text-ink">
           Admin access required
         </h1>
-        <p className="text-xs sm:text-sm text-[#55665F] dark:text-[#A6B8B0]">
+        <p className="text-sm text-muted">
           The Pilot Go/No-Go dashboard is restricted to Admin users.
         </p>
         <div className="flex items-center justify-center gap-3 pt-2">
           <button
             type="button"
             onClick={() => switchUser('admin')}
-            className="px-5 py-2.5 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-semibold cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-medium cursor-pointer"
           >
             Switch to Admin Role
           </button>
           <Link
             to="/home"
-            className="px-5 py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium"
+            className="px-5 py-2.5 rounded-xl border border-border bg-bg text-sm font-medium text-ink"
           >
             Back to Home
           </Link>
@@ -77,7 +78,6 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
     );
   }
 
-  // Compute Cohort Measures (Section 9)
   const totalChangers = cohort.changers.length || 10;
   const totalGuides = cohort.guides.length || 5;
 
@@ -94,8 +94,6 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
     (g) => g.finishedAllFourWeeks && g.wouldGuideAgain
   ).length;
 
-  // Rethink warning condition (Section 9):
-  // Fewer than half of active career changers attended their week-3 call, OR nobody has said yes to month 2 by the end of week 4
   const week3AttendedCount = cohort.changers.filter((c) => c.attendedWeek3Call).length;
   const anySaidYesMonth2 = offerRecords.some(
     (o) => o.primary_response === 'yes' || o.fallback_199_response === 'yes'
@@ -105,7 +103,6 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
     week3AttendedCount < Math.ceil(totalChangers / 2) ||
     !anySaidYesMonth2;
 
-  // Price Test Split (Section 9)
   const offers499 = offerRecords.filter((o) => o.assigned_price_inr === 499);
   const offers699 = offerRecords.filter((o) => o.assigned_price_inr === 699);
 
@@ -206,70 +203,103 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
   return (
     <div className="space-y-8" data-testid="admin-pilot-dashboard">
       {!embedded && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#D3DDD8] dark:border-[#2A403C]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#8A5A00] dark:text-[#F2B134]">
+            <div className="inline-flex items-center gap-1.5 text-sm font-medium text-primary">
               <BarChart3 className="w-4 h-4" />
-              <span>Admin • 4-Week Pilot Evaluation</span>
+              <span>Admin · 4-Week Pilot Evaluation</span>
             </div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-normal text-[#13231F] dark:text-[#E6EEEA] mt-1">
+            <h1 className="text-[28px] leading-tight font-semibold text-ink mt-1">
               Pilot Go/No-Go Dashboard
             </h1>
-            <p className="text-xs sm:text-sm text-[#55665F] dark:text-[#A6B8B0] mt-0.5">
-              Live cohort measures, Month 2 price test split (₹499 vs ₹699 &amp; ₹199), pilot moves, and waitlist.
+            <p className="text-sm text-muted mt-0.5">
+              Live cohort measures, Month 2 price test split (₹499 vs ₹699 &amp; ₹199), pilot moves, and demo profile filter.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => setSimulateRethinkWarning(!simulateRethinkWarning)}
-              className="px-3.5 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] bg-[#FFFFFF] dark:bg-[#0E1E1D] text-xs font-medium cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink cursor-pointer"
             >
               {simulateRethinkWarning ? 'Hide Rethink Test' : 'Test Rethink Warning'}
             </button>
             <button
               type="button"
               onClick={() => setEditingThresholds(!editingThresholds)}
-              className="px-3.5 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] bg-[#FFFFFF] dark:bg-[#0E1E1D] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink flex items-center gap-1.5 cursor-pointer"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#F2B134]" />
+              <SlidersHorizontal className="w-4 h-4 text-primary" />
               <span>{editingThresholds ? 'Close Settings' : 'Edit Thresholds'}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Rethink Warning Banner (Section 9) */}
+      {/* One-click Admin Switch: Hide or Show Demo Profiles in Real Matching */}
+      <section
+        data-testid="admin-demo-profiles-control"
+        className="bg-surface border border-border rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+            <FlaskConical className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold text-ink">
+              Demo Profiles in Career Guide Matching
+            </h2>
+            <p className="text-sm text-muted">
+              Flagged demo Career Guides (&ldquo;Demo profile&rdquo; tag) are currently{' '}
+              <strong className="text-ink">
+                {includeDemoGuides ? 'visible in matching' : 'hidden from real matching'}
+              </strong>
+              . Toggle off to restrict matching strictly to verified live Career Guides.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          data-testid="admin-toggle-demo-profiles"
+          onClick={() => setIncludeDemoGuides(!includeDemoGuides)}
+          className={`px-4 py-2.5 rounded-xl border text-sm font-medium shrink-0 cursor-pointer transition-colors ${
+            includeDemoGuides
+              ? 'bg-primary-soft border-primary text-primary'
+              : 'bg-bg border-border text-muted hover:text-ink'
+          }`}
+        >
+          {includeDemoGuides ? 'Demo profiles: Shown (Hide)' : 'Demo profiles: Hidden (Show)'}
+        </button>
+      </section>
+
       {showRethinkWarning && (
         <div
           data-testid="pilot-rethink-warning"
-          className="p-4 rounded-2xl bg-[#A8432C]/15 border-2 border-[#A8432C] text-xs sm:text-sm text-[#13231F] dark:text-[#E6EEEA] flex items-start gap-3"
+          className="p-4 rounded-xl bg-surface border border-danger text-sm text-ink flex items-start gap-3"
         >
-          <AlertTriangle className="w-5 h-5 text-[#A8432C] dark:text-[#E58C73] shrink-0 mt-0.5" />
+          <AlertTriangle className="w-5 h-5 text-danger shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold uppercase tracking-wider text-xs text-[#A8432C] dark:text-[#E58C73]">
-              Rethink Warning Triggered
-            </p>
-            <p className="mt-0.5">
+            <p className="font-semibold text-danger">Rethink Warning Triggered</p>
+            <p className="text-muted mt-0.5">
               Fewer than half of active career changers attended their Week 3 call, or nobody has said yes to Month 2 by the end of Week 4. Review call cadence and Career Guide pairing before expanding the cohort.
             </p>
           </div>
         </div>
       )}
 
-      {/* Editable Thresholds Form */}
       {editingThresholds && (
         <form
           onSubmit={handleSaveThresholds}
-          className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-4 shadow-xs text-xs"
+          className="bg-surface border border-border rounded-xl p-5 space-y-4 text-sm"
         >
-          <h3 className="font-semibold text-sm text-[#13231F] dark:text-[#E6EEEA]">
+          <h3 className="font-semibold text-base text-ink">
             Edit Go/No-Go Thresholds
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
             <div>
-              <label className="block text-[#55665F] dark:text-[#A6B8B0] mb-1">
+              <label className="block text-muted mb-1">
                 ≥3/4 Calls (of {thresholds.callsAttendedTotal})
               </label>
               <input
@@ -281,11 +311,11 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
                     callsAttendedThreshold: parseInt(e.target.value) || 7,
                   })
                 }
-                className="w-full px-3 py-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
+                className="w-full px-3 py-1.5 rounded-xl border border-border bg-bg text-ink"
               />
             </div>
             <div>
-              <label className="block text-[#55665F] dark:text-[#A6B8B0] mb-1">
+              <label className="block text-muted mb-1">
                 ≥Half Goals (of {thresholds.goalsMetTotal})
               </label>
               <input
@@ -297,11 +327,11 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
                     goalsMetThreshold: parseInt(e.target.value) || 6,
                   })
                 }
-                className="w-full px-3 py-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
+                className="w-full px-3 py-1.5 rounded-xl border border-border bg-bg text-ink"
               />
             </div>
             <div>
-              <label className="block text-[#55665F] dark:text-[#A6B8B0] mb-1">
+              <label className="block text-muted mb-1">
                 Rating 4–5 (of {thresholds.highRatingTotal})
               </label>
               <input
@@ -313,11 +343,11 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
                     highRatingThreshold: parseInt(e.target.value) || 7,
                   })
                 }
-                className="w-full px-3 py-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
+                className="w-full px-3 py-1.5 rounded-xl border border-border bg-bg text-ink"
               />
             </div>
             <div>
-              <label className="block text-[#55665F] dark:text-[#A6B8B0] mb-1">
+              <label className="block text-muted mb-1">
                 Paid Month 2 (of {thresholds.paidMonth2Total})
               </label>
               <input
@@ -329,11 +359,11 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
                     paidMonth2Threshold: parseInt(e.target.value) || 3,
                   })
                 }
-                className="w-full px-3 py-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
+                className="w-full px-3 py-1.5 rounded-xl border border-border bg-bg text-ink"
               />
             </div>
             <div>
-              <label className="block text-[#55665F] dark:text-[#A6B8B0] mb-1">
+              <label className="block text-muted mb-1">
                 Guides Again (of {thresholds.guidesAgainTotal})
               </label>
               <input
@@ -345,14 +375,14 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
                     guidesAgainThreshold: parseInt(e.target.value) || 4,
                   })
                 }
-                className="w-full px-3 py-1.5 rounded-lg border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
+                className="w-full px-3 py-1.5 rounded-xl border border-border bg-bg text-ink"
               />
             </div>
           </div>
           <div className="flex justify-end">
             <button
               type="submit"
-              className="px-5 py-2 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] font-semibold cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary text-white font-medium cursor-pointer"
             >
               Save thresholds
             </button>
@@ -360,52 +390,46 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
         </form>
       )}
 
-      {/* 1. Pilot Go/No-Go Cohort Measures Table (Section 9) */}
       <section className="space-y-3" data-testid="pilot-go-nogo-table">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#2F7D5B] dark:text-[#5FBF8F]" />
-            <span>Pilot Cohort Go/No-Go Measures ({totalChangers} Career Changers • {totalGuides} Career Guides)</span>
-          </h2>
-        </div>
+        <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+          <CheckCircle2 className="w-5 h-5 text-primary" />
+          <span>Pilot Cohort Go/No-Go Measures ({totalChangers} Career Changers · {totalGuides} Career Guides)</span>
+        </h2>
 
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl overflow-hidden shadow-xs">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#F1F5F2] dark:bg-[#122523] border-b border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0] uppercase text-[10px]">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-bg border-b border-border text-muted">
               <tr>
-                <th className="py-3 px-4">Measure</th>
-                <th className="py-3 px-4">Go If</th>
-                <th className="py-3 px-4">Current Cohort</th>
-                <th className="py-3 px-4 text-right">Status</th>
+                <th className="py-3 px-4 font-medium">Measure</th>
+                <th className="py-3 px-4 font-medium">Go If</th>
+                <th className="py-3 px-4 font-medium">Current Cohort</th>
+                <th className="py-3 px-4 font-medium text-right">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#D3DDD8]/60 dark:divide-[#2A403C]">
+            <tbody className="divide-y divide-border">
               {goNoGoRows.map((row) => {
                 const met = row.actual >= row.threshold;
                 return (
-                  <tr
-                    key={row.id}
-                    data-testid={`pilot-measure-${row.id}`}
-                    className={met ? 'bg-[#2F7D5B]/5' : ''}
-                  >
-                    <td className="py-3.5 px-4 font-medium text-[#13231F] dark:text-[#E6EEEA]">
-                      {row.measure}
-                    </td>
-                    <td className="py-3.5 px-4 text-[#55665F] dark:text-[#A6B8B0]">
+                  <tr key={row.id} data-testid={`pilot-measure-${row.id}`}>
+                    <td className="py-3.5 px-4 font-medium text-ink">{row.measure}</td>
+                    <td className="py-3.5 px-4 text-muted">
                       {row.threshold} of {row.total}
                     </td>
-                    <td className="py-3.5 px-4 font-semibold text-[#13231F] dark:text-[#E6EEEA]">
+                    <td className="py-3.5 px-4 font-semibold text-ink">
                       {row.actual} of {row.total}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                          met
-                            ? 'bg-[#2F7D5B]/15 text-[#2F7D5B] dark:text-[#5FBF8F]'
-                            : 'bg-[#F2B134]/20 text-[#8A5A00] dark:text-[#F2B134]'
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-sm font-medium bg-bg border border-border ${
+                          met ? 'text-success' : 'text-warning'
                         }`}
                       >
-                        {met ? '✓ Go (Met)' : 'Below threshold'}
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            met ? 'bg-success' : 'bg-warning'
+                          }`}
+                        />
+                        {met ? 'Go (Met)' : 'Below threshold'}
                       </span>
                     </td>
                   </tr>
@@ -416,89 +440,75 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
         </div>
       </section>
 
-      {/* 2. Month 2 Price Test Split (Section 8 & 9) */}
       <section className="space-y-3" data-testid="pilot-price-test-split">
-        <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-          <IndianRupee className="w-4 h-4 text-[#F2B134]" />
+        <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+          <IndianRupee className="w-5 h-5 text-primary" />
           <span>Month 2 Price Test Split (₹499 vs ₹699 &amp; ₹199 Fallback)</span>
         </h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-4 space-y-1 shadow-2xs">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8A5A00] dark:text-[#F2B134]">
-              ₹499 Cohort (50% Split)
-            </span>
-            <p className="text-base font-bold text-[#13231F] dark:text-[#E6EEEA]">
-              Seen: {seen499} • Yes: {yes499} • Paid: {paid499}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+          <div className="bg-surface border border-border rounded-xl p-4 space-y-1">
+            <span className="text-muted font-medium block">₹499 Cohort (50% Split)</span>
+            <p className="text-base font-semibold text-ink">
+              Seen: {seen499} · Yes: {yes499} · Paid: {paid499}
             </p>
           </div>
 
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-4 space-y-1 shadow-2xs">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#2D6B8F] dark:text-[#7FB6D6]">
-              ₹699 Cohort (50% Split)
-            </span>
-            <p className="text-base font-bold text-[#13231F] dark:text-[#E6EEEA]">
-              Seen: {seen699} • Yes: {yes699} • Paid: {paid699}
+          <div className="bg-surface border border-border rounded-xl p-4 space-y-1">
+            <span className="text-muted font-medium block">₹699 Cohort (50% Split)</span>
+            <p className="text-base font-semibold text-ink">
+              Seen: {seen699} · Yes: {yes699} · Paid: {paid699}
             </p>
           </div>
 
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-4 space-y-1 shadow-2xs">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#2F7D5B] dark:text-[#5FBF8F]">
-              ₹199 Downsell (After &ldquo;Not now&rdquo;)
-            </span>
-            <p className="text-base font-bold text-[#13231F] dark:text-[#E6EEEA]">
-              Yes at ₹199: {yes199}
-            </p>
+          <div className="bg-surface border border-border rounded-xl p-4 space-y-1">
+            <span className="text-muted font-medium block">₹199 Downsell (After &ldquo;Not now&rdquo;)</span>
+            <p className="text-base font-semibold text-ink">Yes at ₹199: {yes199}</p>
           </div>
         </div>
 
-        {/* Individual Offer & Payment Marking Table */}
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl overflow-hidden shadow-xs">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#F1F5F2] dark:bg-[#122523] border-b border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0] uppercase text-[10px]">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-bg border-b border-border text-muted">
               <tr>
-                <th className="py-2.5 px-4">Career Changer</th>
-                <th className="py-2.5 px-4">Assigned Price</th>
-                <th className="py-2.5 px-4">Response</th>
-                <th className="py-2.5 px-4">₹199 Follow-up &amp; Notes</th>
-                <th className="py-2.5 px-4 text-right">Payment Status</th>
+                <th className="py-2.5 px-4 font-medium">Career Changer</th>
+                <th className="py-2.5 px-4 font-medium">Assigned Price</th>
+                <th className="py-2.5 px-4 font-medium">Response</th>
+                <th className="py-2.5 px-4 font-medium">₹199 Follow-up &amp; Notes</th>
+                <th className="py-2.5 px-4 font-medium text-right">Payment Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#D3DDD8]/60 dark:divide-[#2A403C]">
+            <tbody className="divide-y divide-border">
               {offerRecords.map((rec) => (
                 <tr key={rec.user_id}>
-                  <td className="py-3 px-4 font-medium text-[#13231F] dark:text-[#E6EEEA]">
-                    {rec.full_name}
-                  </td>
-                  <td className="py-3 px-4 font-semibold">₹{rec.assigned_price_inr}</td>
+                  <td className="py-3 px-4 font-medium text-ink">{rec.full_name}</td>
+                  <td className="py-3 px-4 font-semibold text-ink">₹{rec.assigned_price_inr}</td>
                   <td className="py-3 px-4">
                     {rec.primary_response === 'yes' ? (
-                      <span className="text-[#2F7D5B] dark:text-[#5FBF8F] font-semibold">
-                        Yes, continue
-                      </span>
+                      <span className="text-success font-medium">Yes, continue</span>
                     ) : rec.primary_response === 'not_now' ? (
-                      <span className="text-[#8A5A00] dark:text-[#F2B134]">Not now</span>
+                      <span className="text-warning">Not now</span>
                     ) : (
-                      <span className="text-[#55665F]">Offer seen</span>
+                      <span className="text-muted">Offer seen</span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-[#55665F] dark:text-[#A6B8B0]">
+                  <td className="py-3 px-4 text-muted">
                     {rec.fallback_199_response
                       ? `₹199: ${rec.fallback_199_response.toUpperCase()}`
                       : '—'}
-                    {rec.worth_it_feedback ? ` • "${rec.worth_it_feedback}"` : ''}
+                    {rec.worth_it_feedback ? ` · "${rec.worth_it_feedback}"` : ''}
                   </td>
                   <td className="py-3 px-4 text-right">
                     <button
                       type="button"
                       onClick={() => handleTogglePaid(rec.user_id)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
+                      className={`px-3 py-1 rounded-xl border text-sm font-medium cursor-pointer ${
                         rec.paid
-                          ? 'bg-[#2F7D5B] text-white'
-                          : 'border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                          ? 'bg-primary-soft border-primary text-primary'
+                          : 'border-border bg-bg hover:bg-surface text-ink'
                       }`}
                     >
-                      {rec.paid ? 'Paid ✓' : 'Mark as Paid'}
+                      {rec.paid ? 'Paid' : 'Mark as Paid'}
                     </button>
                   </td>
                 </tr>
@@ -508,14 +518,13 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
         </div>
       </section>
 
-      {/* 3. Admin-Managed Pilot Moves (Section 5) */}
       <section className="space-y-3" data-testid="admin-pilot-moves-section">
-        <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-          <Compass className="w-4 h-4 text-[#2F7D5B] dark:text-[#5FBF8F]" />
+        <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+          <Compass className="w-5 h-5 text-primary" />
           <span>Admin-Managed Pilot Moves ({pilotMoves.filter((m) => m.active).length} active)</span>
         </h2>
 
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-4 shadow-xs text-xs">
+        <div className="bg-surface border border-border rounded-xl p-5 space-y-4 text-sm">
           <div className="flex flex-wrap gap-2">
             {pilotMoves.map((pm) => (
               <button
@@ -524,79 +533,76 @@ export const AdminPilot: React.FC<{ embedded?: boolean }> = ({ embedded = false 
                 onClick={() => handleTogglePilotMove(pm.id)}
                 className={`px-3.5 py-2 rounded-xl border font-medium flex items-center gap-2 cursor-pointer ${
                   pm.active
-                    ? 'bg-[#2F7D5B]/10 border-[#2F7D5B]/40 text-[#13231F] dark:text-[#E6EEEA]'
-                    : 'border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] opacity-60'
+                    ? 'bg-primary-soft border-primary/40 text-primary'
+                    : 'border-border bg-bg text-muted opacity-70'
                 }`}
               >
-                {pm.active && <Check className="w-3.5 h-3.5 text-[#2F7D5B]" />}
+                {pm.active && <Check className="w-4 h-4 text-primary" />}
                 <span>{pm.label}</span>
               </button>
             ))}
           </div>
 
-          <form onSubmit={handleAddPilotMove} className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-[#D3DDD8]/60 dark:border-[#2A403C]">
+          <form onSubmit={handleAddPilotMove} className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-3 border-t border-border">
             <input
               type="text"
               value={newMoveLabel}
               onChange={(e) => setNewMoveLabel(e.target.value)}
-              placeholder="New pilot move (e.g. Marketing to Product)"
-              className="px-3 py-2 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
+              placeholder="New pilot move (e.g. Nursing to HealthTech)"
+              className="px-3 py-2 rounded-xl border border-border bg-bg text-ink"
             />
             <input
               type="text"
               value={newMoveFromKw}
               onChange={(e) => setNewMoveFromKw(e.target.value)}
-              placeholder="From keywords (e.g. marketing, brand)"
-              className="px-3 py-2 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
+              placeholder="From keywords"
+              className="px-3 py-2 rounded-xl border border-border bg-bg text-ink"
             />
             <input
               type="text"
               value={newMoveToKw}
               onChange={(e) => setNewMoveToKw(e.target.value)}
-              placeholder="To keywords (e.g. product, pm)"
-              className="px-3 py-2 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
+              placeholder="To keywords"
+              className="px-3 py-2 rounded-xl border border-border bg-bg text-ink"
             />
             <button
               type="submit"
-              className="px-4 py-2 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-primary text-white font-medium flex items-center justify-center gap-1 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               <span>Add Pilot Move</span>
             </button>
           </form>
         </div>
       </section>
 
-      {/* 4. Non-Pilot Move Waitlist Table (Section 5 & 9) */}
       <section className="space-y-3" data-testid="admin-waitlist-section">
-        <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-          <Clock className="w-4 h-4 text-[#8A5A00] dark:text-[#F2B134]" />
+        <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+          <Clock className="w-5 h-5 text-primary" />
           <span>Waitlist for Non-Pilot Moves ({waitlist.length})</span>
         </h2>
 
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl overflow-hidden shadow-xs">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#F1F5F2] dark:bg-[#122523] border-b border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0] uppercase text-[10px]">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-bg border-b border-border text-muted">
               <tr>
-                <th className="py-2.5 px-4">Career Changer</th>
-                <th className="py-2.5 px-4">Email</th>
-                <th className="py-2.5 px-4">Requested Move</th>
-                <th className="py-2.5 px-4">City</th>
-                <th className="py-2.5 px-4 text-right">Joined Waitlist</th>
+                <th className="py-2.5 px-4 font-medium">Career Changer</th>
+                <th className="py-2.5 px-4 font-medium">Email</th>
+                <th className="py-2.5 px-4 font-medium">Requested Move</th>
+                <th className="py-2.5 px-4 font-medium">City</th>
+                <th className="py-2.5 px-4 font-medium text-right">Joined Waitlist</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#D3DDD8]/60 dark:divide-[#2A403C]">
+            <tbody className="divide-y divide-border">
               {waitlist.map((wl) => (
                 <tr key={wl.id} data-testid={`waitlist-row-${wl.id}`}>
-                  <td className="py-3 px-4 font-medium text-[#13231F] dark:text-[#E6EEEA]">
-                    {wl.full_name}
-                  </td>
-                  <td className="py-3 px-4 text-[#55665F] dark:text-[#A6B8B0]">{wl.email}</td>
-                  <td className="py-3 px-4 font-semibold text-[#2F7D5B] dark:text-[#5FBF8F]">
+                  <td className="py-3 px-4 font-medium text-ink">{wl.full_name}</td>
+                  <td className="py-3 px-4 text-muted">{wl.email}</td>
+                  <td className="py-3 px-4 font-semibold text-primary">
                     {wl.from_role} → {wl.to_role}
                   </td>
-                  <td className="py-3 px-4">{wl.city}</td>
-                  <td className="py-3 px-4 text-right text-[#55665F] dark:text-[#A6B8B0]">
+                  <td className="py-3 px-4 text-ink">{wl.city}</td>
+                  <td className="py-3 px-4 text-right text-muted">
                     {new Date(wl.created_at).toLocaleDateString()}
                   </td>
                 </tr>

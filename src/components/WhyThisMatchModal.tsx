@@ -24,29 +24,29 @@ export const WhyThisMatchModal: React.FC<WhyThisMatchModalProps> = ({
   userMove,
   guideProfile,
   guideMove,
-  podName = 'Sales → PM Pod',
+  podName = 'Career Pod',
   podMembersCount = 5,
 }) => {
   if (!isOpen) return null;
 
   const podsEnabled = isPodsEnabled();
-  const fromField = userMove?.from_field || guideMove?.from_field || 'Sales & Operations';
-  const fromRole = userMove?.from_role || 'B2B Sales Lead';
+  const fromField = userMove?.from_field || guideMove?.from_field || 'Operations';
+  const fromRole = userMove?.from_role || guideMove?.from_role || 'Operations Lead';
   const toRole = userMove?.to_role || guideMove?.to_role || 'Product Manager';
   const userYears = userMove?.years_experience ?? 5;
   const guideYears = guideMove?.years_experience ?? 6;
-  const city = userProfile?.city || guideProfile?.city || 'Bengaluru';
-  const priority = userMove?.priority || guideMove?.priority || 'Speed to role';
+  const city = guideProfile?.city || userProfile?.city || 'Bengaluru';
+  const priority = guideMove?.priority || userMove?.priority || 'Speed to role';
   const slot =
-    userMove?.availability?.[0] ||
     guideMove?.availability?.[0] ||
+    userMove?.availability?.[0] ||
     'Weekday evenings (6:00 PM – 8:00 PM)';
 
   const guideBullets = [
-    `Same starting field: both of you built your foundation in ${fromField} (${fromRole}).`,
-    `Same target role: ${guideProfile?.first_name || 'Arjun'} successfully made the exact move into ${toRole} that you are working toward.`,
-    `Similar experience stage: you have ${userYears} years of experience; ${guideProfile?.first_name || 'Arjun'} made the transition with ${guideYears} years of experience and prioritized "${priority}".`,
-    `Shared location & schedule: both based in ${city} (or remote) with overlapping availability on ${slot}.`,
+    `Same starting field: both of you built your foundation in ${fromField} (${guideMove?.from_role || fromRole}).`,
+    `Same target move: ${guideProfile?.first_name || 'Your Career Guide'} successfully made the move into ${guideMove?.to_role || toRole} ${guideMove?.years_since_move ? `${guideMove.years_since_move} years ago` : 'recently'}.`,
+    `Comparable experience stage: you have ${userYears} years of experience; ${guideProfile?.first_name || 'they'} transitioned with ${guideYears} years of experience and prioritized "${priority}".`,
+    `Shared location & schedule: based in ${city} with overlapping availability on ${slot}.`,
   ];
 
   const podSummary = `All ${podMembersCount} of you are moving from ${fromField.toLowerCase()} or related roles into ${toRole}, with ${Math.max(
@@ -58,24 +58,24 @@ export const WhyThisMatchModal: React.FC<WhyThisMatchModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
       role="dialog"
       aria-modal="true"
       aria-labelledby="why-this-match-title"
     >
       <div
         data-testid="why-this-match-sheet"
-        className="w-full max-w-lg bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 space-y-5 shadow-2xl"
+        className="w-full max-w-lg bg-bg border border-border rounded-xl p-6 space-y-5 shadow-sm"
       >
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#D3DDD8] dark:border-[#2A403C]">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-border">
           <div>
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8A5A00] dark:text-[#F2B134]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Shared Facts Only • No Scores</span>
+            <div className="flex items-center gap-1.5 text-sm font-medium text-primary">
+              <Sparkles className="w-4 h-4" />
+              <span>Shared facts only · No scores</span>
             </div>
             <h2
               id="why-this-match-title"
-              className="font-heading text-xl text-[#13231F] dark:text-[#E6EEEA] mt-0.5"
+              className="text-[20px] font-semibold text-ink mt-0.5"
             >
               Why this match
             </h2>
@@ -84,7 +84,7 @@ export const WhyThisMatchModal: React.FC<WhyThisMatchModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Why this match panel"
-            className="p-1.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] hover:text-[#13231F] dark:hover:text-[#E6EEEA] cursor-pointer"
+            className="p-1.5 rounded-lg border border-border text-muted hover:text-ink cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -92,23 +92,23 @@ export const WhyThisMatchModal: React.FC<WhyThisMatchModalProps> = ({
 
         {(mode === 'guide' || mode === 'both' || !podsEnabled) && (
           <div className="space-y-3" data-testid="why-match-guide-section">
-            <div className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-[#13231F] dark:text-[#E6EEEA]">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-ink">
               <InitialsAvatar
                 firstName={guideProfile?.first_name || 'Arjun'}
                 lastInitial={guideProfile?.last_initial || 'K.'}
                 size="md"
               />
               <span>
-                Why {guideProfile?.first_name || 'Arjun'} {guideProfile?.last_initial || 'K.'} is your Career Guide
+                Why {guideProfile?.first_name || 'Arjun'} {guideProfile?.last_initial || 'K.'} fits your move
               </span>
             </div>
-            <ul className="space-y-2.5 text-xs text-[#13231F] dark:text-[#E6EEEA]">
+            <ul className="space-y-2.5 text-sm text-ink">
               {guideBullets.map((bullet, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#F1F5F2] dark:bg-[#122523] border border-[#D3DDD8]/60 dark:border-[#2A403C]"
+                  className="flex items-start gap-2.5 p-3 rounded-xl bg-surface border border-border"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-[#2F7D5B] dark:text-[#5FBF8F] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" />
                   <span className="leading-relaxed">{bullet}</span>
                 </li>
               ))}
@@ -118,21 +118,21 @@ export const WhyThisMatchModal: React.FC<WhyThisMatchModalProps> = ({
 
         {showPodSection && (
           <div className="space-y-2.5" data-testid="why-match-pod-section">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#13231F] dark:text-[#E6EEEA]">
-              <Users className="w-4 h-4 text-[#2D6B8F] dark:text-[#7FB6D6]" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <Users className="w-4 h-4 text-primary" />
               <span>Why {podName} is your Pod</span>
             </div>
-            <div className="p-4 rounded-xl bg-[#F1F5F2] dark:bg-[#122523] border border-[#D3DDD8]/60 dark:border-[#2A403C] text-xs text-[#13231F] dark:text-[#E6EEEA] leading-relaxed">
+            <div className="p-4 rounded-xl bg-surface border border-border text-sm text-ink leading-relaxed">
               {podSummary}
             </div>
           </div>
         )}
 
-        <div className="flex justify-end pt-2 border-t border-[#D3DDD8] dark:border-[#2A403C]">
+        <div className="flex justify-end pt-2 border-t border-border">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-semibold cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-primary hover:opacity-95 text-white text-sm font-medium cursor-pointer"
           >
             Got it
           </button>

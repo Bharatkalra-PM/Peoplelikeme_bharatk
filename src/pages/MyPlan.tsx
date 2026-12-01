@@ -1,21 +1,18 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { isPodsEnabled } from '../lib/pilotConfig';
+import { PlannedVsActualChart } from '../components/PlannedVsActualChart';
+import { ItemDetailModal, Layer3DetailItem } from '../components/ItemDetailModal';
 import { downloadIcsFile, generateIcsContent } from '../lib/calendar';
 import {
-  Flag,
   CheckCircle,
+  Circle,
   Calendar,
   Info,
-  Video,
-  Clock,
-  ChevronDown,
-  ChevronUp,
   ArrowLeft,
   X,
-  Plus,
   Download,
+  ChevronRight,
 } from 'lucide-react';
 
 export const MyPlan: React.FC = () => {
@@ -23,425 +20,437 @@ export const MyPlan: React.FC = () => {
     currentRhythm,
     sprintPlan,
     toggleMilestoneComplete,
-    addMilestone,
+    goals,
+    updateGoalStatus,
     sessions,
     guidesList,
     updateRhythmSchedule,
+    askGuideAboutItem,
   } = useApp();
 
-  const podsEnabled = isPodsEnabled();
-  const currentWeek = Math.min(4, Math.max(1, currentRhythm?.week || 1));
-  const matchedGuide =
-    guidesList.find((g) => g.profile.id === currentRhythm?.guide_id)?.profile ||
-    guidesList[0].profile;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const currentWeek = Math.min(4, Math.max(1, currentRhythm?.week || 2));
+  const paramWeek = Number(searchParams.get('week'));
+  const initialWeek = paramWeek >= 1 && paramWeek <= 4 ? paramWeek : currentWeek;
 
+  const [selectedWeek, setSelectedWeek] = useState<number>(initialWeek);
+  const [detailItem, setDetailItem] = useState<Layer3DetailItem | null>(null);
   const [showHowWeekWorks, setShowHowWeekWorks] = useState<boolean>(() => {
     return localStorage.getItem('plm_seen_how_4_weeks_work') !== 'true';
   });
-  const [showMoreMilestones, setShowMoreMilestones] = useState(true);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [guideSlot, setGuideSlot] = useState(
     currentRhythm?.guide_slot || 'Wednesdays 6:30 PM'
   );
-  const [podCallSlot, setPodCallSlot] = useState('Thursdays 7:00 PM');
-  const [podCheckinSlot, setPodCheckinSlot] = useState('Mondays 6:30 PM');
-  const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
-  const [newMilestoneWeek, setNewMilestoneWeek] = useState<number>(currentWeek);
+
+  useEffect(() => {
+    const w = Number(searchParams.get('week'));
+    if (w >= 1 && w <= 4) {
+      setSelectedWeek(w);
+    }
+  }, [searchParams]);
+
+  const matchedGuide =
+    guidesList.find((g) => g.profile.id === currentRhythm?.guide_id)?.profile ||
+    guidesList[0].profile;
+  const guideFullName = `${matchedGuide.first_name} ${matchedGuide.last_initial}`;
 
   const dismissExplainer = () => {
     setShowHowWeekWorks(false);
     localStorage.setItem('plm_seen_how_4_weeks_work', 'true');
   };
 
-  const sortedMilestones = sprintPlan
-    ? [...sprintPlan.milestones]
-        .slice(0, 5)
-        .sort(
-          (a, b) =>
-            Math.min(4, a.week ?? (a as any).target_week ?? 1) -
-            Math.min(4, b.week ?? (b as any).target_week ?? 1)
-        )
-    : [];
+  const allMilestones = sprintPlan?.milestones || [];
+  const baselineTargets =
+    sprintPlan?.baseline?.milestone_target_weeks ||
+    allMilestones.map((m) => Math.min(4, Math.max(1, m.week || 1)));
 
-  const completedCount = sortedMilestones.filter((m) => m.completed).length;
-  const visibleSessions = podsEnabled
-    ? sessions
-    : sessions.filter((s) => s.kind === 'guide');
+  // Build Layer 2 summary for each of the 4 weeks ("Planned X · Done Y")
+  const weekSummaries = [1, 2, 3, 4].map((wk) => {
+    const dueMilestones = allMilestones.filter(
+      (m) => Math.min(4, Math.max(1, m.week || 1)) === wk
+    );
+    const weekGoals = goals.filter((g) => (g.week_number || currentWeek) === wk);
+    const plannedMilestonesCount =
+      baselineTargets.filter((tw) => tw === wk).length || dueMilestones.length;
+    const doneMilestonesCount = dueMilestones.filter((m) => m.completed).length;
 
-  const getGuidingNote = (kind: string) => {
-    if (kind === 'guide') {
-      return 'Career Guide conversation: review your 4-week plan and next steps';
-    }
-    if (kind === 'pod_checkin') {
-      return 'Pod check-in: 15 minutes, update your goals';
-    }
-    return 'Pod call: share one win and one struggle';
+    const plannedGoalsCount = weekGoals.length;
+    const doneGoalsCount = weekGoals.filter((g) => g.status === 'done').length;
+
+    const plannedTotal = plannedMilestonesCount + plannedGoalsCount;
+    const doneTotal = doneMilestonesCount + doneGoalsCount;
+
+    const callStatus =
+      wk < currentWeek ? 'Attended' : wk === currentWeek ? 'Scheduled this week' : 'Upcoming';
+
+    return {
+      week: wk,
+      plannedTotal,
+      doneTotal,
+      dueMilestones,
+      weekGoals,
+      callStatus,
+    };
+  });
+
+  const activeWeekData =
+    weekSummaries.find((w) => w.week === selectedWeek) || weekSummaries[0];
+
+  const guideSession = sessions.find((s) => s.kind === 'guide') || sessions[0];
+
+  const handleSelectWeek = (wk: number) => {
+    setSelectedWeek(wk);
+    setSearchParams({ week: String(wk) });
   };
 
-  const handleSaveReschedule = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateRhythmSchedule(guideSlot, podCallSlot, podCheckinSlot);
-    setShowRescheduleModal(false);
-  };
-
-  const handleAddMilestone = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMilestoneTitle.trim()) return;
-    addMilestone(newMilestoneWeek, newMilestoneTitle.trim());
-    setNewMilestoneTitle('');
-  };
-
-  const handleDownloadIcs = (session: any) => {
+  const handleDownloadIcs = () => {
+    if (!guideSession) return;
     const icsText = generateIcsContent({
-      title: session.title,
+      title: guideSession.title,
       description: 'Weekly 30-minute Career Guide call on People Like Me',
-      startsAt: session.starts_at,
-      durationMin: session.duration_min,
-      videoUrl: session.video_url,
+      startsAt: guideSession.starts_at,
+      durationMin: guideSession.duration_min,
+      videoUrl: guideSession.video_url,
     });
     downloadIcsFile('people-like-me-guide-call', icsText);
   };
 
+  const handleSaveReschedule = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateRhythmSchedule(guideSlot, 'Thursdays 7:00 PM', 'Mondays 6:30 PM');
+    setShowRescheduleModal(false);
+  };
+
   return (
-    <div className="space-y-8" data-testid="my-plan-screen">
+    <div className="space-y-6 max-w-3xl mx-auto" data-testid="my-plan-screen">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#D3DDD8] dark:border-[#2A403C]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
           <Link
             to="/home"
-            className="inline-flex items-center gap-1 text-xs text-[#55665F] dark:text-[#A6B8B0] hover:text-[#13231F] dark:hover:text-[#E6EEEA] mb-1"
+            className="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-ink mb-1"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to progress dashboard</span>
+            <ArrowLeft className="w-5 h-5" />
+            <span>Back to Home</span>
           </Link>
-          <h1 className="font-heading text-2xl sm:text-3xl font-normal text-[#13231F] dark:text-[#E6EEEA]">
-            My 4-Week Plan &amp; Call Calendar
-          </h1>
-          <p className="text-xs sm:text-sm text-[#55665F] dark:text-[#A6B8B0] mt-0.5">
-            Week {currentWeek} of 4 • {completedCount} of {sortedMilestones.length || 4} milestones reached (set basis your 1:1 with {matchedGuide.first_name})
-          </p>
+          <h1 className="text-[28px] font-semibold text-ink">My 4-Week Plan</h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowHowWeekWorks(true)}
-          data-testid="how-your-week-works-trigger"
-          className="self-start sm:self-auto px-3.5 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] bg-[#FFFFFF] dark:bg-[#0E1E1D] hover:bg-[#F1F5F2] dark:hover:bg-[#122523] text-xs font-medium text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-1.5 cursor-pointer"
-        >
-          <Info className="w-3.5 h-3.5 text-[#2D6B8F] dark:text-[#7FB6D6]" />
-          <span>How your 4 weeks work</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowHowWeekWorks(true)}
+            data-testid="how-your-week-works-trigger"
+            className="px-3.5 py-2 rounded-[12px] border border-border bg-bg hover:bg-surface text-[14px] font-medium text-ink flex items-center gap-2"
+          >
+            <Info className="w-5 h-5 text-primary" />
+            <span>How your 4 weeks work</span>
+          </button>
+          <Link
+            to="/goals"
+            className="px-4 py-2 rounded-[12px] bg-primary text-white dark:text-[#0F0E14] text-[14px] font-semibold"
+          >
+            Edit goals
+          </Link>
+        </div>
       </div>
 
-      {/* "How your 4 weeks work" Explainer Banner (Section 6) */}
+      {/* One-time "How your 4 weeks work" Explainer */}
       {showHowWeekWorks && (
         <div
           data-testid="how-your-week-works-explainer"
-          className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#2D6B8F]/40 rounded-2xl p-5 space-y-3 shadow-xs"
+          className="bg-surface border border-border rounded-[12px] p-5 space-y-3"
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#2D6B8F] dark:text-[#7FB6D6]">
-              <Info className="w-4 h-4" />
-              <span>How your 4 weeks work</span>
-            </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[16px] font-semibold text-ink">How your 4 weeks work</span>
             <button
               type="button"
               onClick={dismissExplainer}
-              className="p-1 text-[#55665F] hover:text-[#13231F] dark:hover:text-[#E6EEEA] cursor-pointer"
-              aria-label="Close How your 4 weeks work explainer"
+              aria-label="Close explainer"
+              className="p-1 text-muted hover:text-ink"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="p-3 rounded-xl bg-[#F1F5F2] dark:bg-[#122523]">
-              <p className="font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-                1. Weekly Career Guide Call (30 min)
-              </p>
-              <p className="text-[#55665F] dark:text-[#A6B8B0] mt-1">
-                One 30-minute 1:1 call every week with {matchedGuide.first_name} with calendar invite and video link. Reschedule up to 2 hours before.
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[14px]">
+            <div className="p-3.5 rounded-[12px] bg-bg border border-border">
+              <p className="font-semibold text-ink">1. Weekly 30-min call</p>
+              <p className="text-muted mt-1">
+                Meet {matchedGuide.first_name} once a week to review your plan and unblock next steps.
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-[#F1F5F2] dark:bg-[#122523]">
-              <p className="font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-                2. 3 to 5 Personal Milestones
-              </p>
-              <p className="text-[#55665F] dark:text-[#A6B8B0] mt-1">
-                Drafted around what you have already tried, then reviewed and finalised with your Career Guide.
+            <div className="p-3.5 rounded-[12px] bg-bg border border-border">
+              <p className="font-semibold text-ink">2. Baseline milestones</p>
+              <p className="text-muted mt-1">
+                3 to 5 target milestones across Weeks 1–4 tracked on your Planned vs Actual chart.
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-[#F1F5F2] dark:bg-[#122523]">
-              <p className="font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-                3. 2–3 Weekly Goals
-              </p>
-              <p className="text-[#55665F] dark:text-[#A6B8B0] mt-1">
-                Concrete weekly focus items marked Done, Partly, or Not yet—visible to your Career Guide for support.
+            <div className="p-3.5 rounded-[12px] bg-bg border border-border">
+              <p className="font-semibold text-ink">3. Weekly goals</p>
+              <p className="text-muted mt-1">
+                2–3 concrete weekly actions marked Done, Partly, or Not yet.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Weekly Call Calendar with Clear Guiding Notes */}
-      <section className="space-y-3" data-testid="weekly-calendar-section">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#55665F] dark:text-[#A6B8B0] flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-[#F2B134]" />
-            <span>Weekly Call Calendar (Week {currentWeek} of 4)</span>
-          </h2>
-          <button
-            type="button"
-            onClick={() => setShowRescheduleModal(true)}
-            className="text-xs text-[#2D6B8F] dark:text-[#7FB6D6] hover:underline font-medium cursor-pointer"
-          >
-            Reschedule (up to 2h before)
-          </button>
-        </div>
+      {/* Planned vs Actual Chart */}
+      <PlannedVsActualChart
+        sprintPlan={sprintPlan}
+        currentWeek={currentWeek}
+        onSelectWeek={handleSelectWeek}
+      />
 
-        <div className="space-y-3">
-          {visibleSessions.map((session) => {
-            const guidingNote = getGuidingNote(session.kind);
-            const formattedTime = new Date(session.starts_at).toLocaleDateString('en-US', {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-              hour: 'numeric',
-              minute: '2-digit',
-            });
+      {/* LAYER 2: Four Weeks List ("Planned X · Done Y") */}
+      <section className="space-y-3" data-testid="layer2-weeks-list">
+        <h2 className="text-[16px] font-semibold text-ink">
+          Weeks 1 to 4 — Tap a week to inspect goals, milestones, and call
+        </h2>
 
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          {weekSummaries.map((ws) => {
+            const isSelected = ws.week === selectedWeek;
             return (
-              <div
-                key={session.id}
-                data-testid={`calendar-item-${session.kind}`}
-                className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
+              <button
+                key={ws.week}
+                type="button"
+                data-testid={`layer2-week-row-${ws.week}`}
+                onClick={() => handleSelectWeek(ws.week)}
+                className={`text-left p-4 rounded-[12px] border transition-colors ${
+                  isSelected
+                    ? 'bg-primary-soft border-primary text-ink'
+                    : 'bg-bg border-border hover:bg-surface text-ink'
+                }`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-[#102A2E]/10 dark:bg-[#0B1D20] text-[#102A2E] dark:text-[#F2B134]">
-                      {session.duration_min} min 1:1
-                    </span>
-                    <span className="text-xs text-[#55665F] dark:text-[#A6B8B0] flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      <span>{formattedTime}</span>
-                    </span>
-                  </div>
-
-                  {/* Guiding Instruction Note */}
-                  <h3 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-                    {guidingNote}
-                  </h3>
-
-                  <p className="text-xs text-[#55665F] dark:text-[#A6B8B0]">
-                    {session.title} • Reschedule permitted up to 2 hours before
-                  </p>
+                <div className="flex items-center justify-between">
+                  <span className="text-[16px] font-semibold">Week {ws.week}</span>
+                  {ws.week === currentWeek && (
+                    <span className="text-[14px] font-medium text-primary">Current</span>
+                  )}
                 </div>
-
-                <div className="flex items-center flex-wrap gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadIcs(session)}
-                    className="px-3.5 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Calendar invite</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowRescheduleModal(true)}
-                    className="px-3.5 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523] text-xs font-medium cursor-pointer"
-                  >
-                    Reschedule
-                  </button>
-                  <a
-                    href={session.video_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-5 py-2 rounded-full bg-[#2F7D5B] hover:bg-[#25664a] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    <span>Join</span>
-                  </a>
-                </div>
-              </div>
+                <p className="text-[14px] text-muted mt-1">
+                  Planned {ws.plannedTotal} · Done {ws.doneTotal}
+                </p>
+              </button>
             );
           })}
         </div>
       </section>
 
-      {/* 4-Week Milestones Section */}
-      <section className="space-y-3" data-testid="eight-week-plan-section">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#55665F] dark:text-[#A6B8B0] flex items-center gap-1.5">
-            <Flag className="w-3.5 h-3.5 text-[#F2B134]" />
-            <span>Your 4-Week Plan &amp; Personal Milestones</span>
-          </h2>
-          {sprintPlan && (
-            <span className="text-xs font-medium px-3 py-1 rounded-full bg-[#F2B134]/15 text-[#8A5A00] dark:text-[#F2B134]">
-              {sprintPlan.status === 'finalised'
-                ? `Finalised with ${matchedGuide.first_name}`
-                : `Draft: review with ${matchedGuide.first_name} in your 1:1`}
-            </span>
+      {/* Selected Week Breakdown: Milestones Due, Weekly Goals, and Call Status (Tap any item -> Layer 3) */}
+      <section
+        data-testid={`layer2-week-detail-${activeWeekData.week}`}
+        className="bg-surface border border-border rounded-[12px] p-5 space-y-6"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
+          <div>
+            <h3 className="text-[20px] font-semibold text-ink">
+              Week {activeWeekData.week} details
+            </h3>
+            <p className="text-[14px] text-muted">
+              Tap any milestone or goal below to view notes, history, mark done, or add to call agenda.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-bg border border-border text-[14px] text-ink">
+            <Calendar className="w-4 h-4 text-primary" />
+            <span>Call: {activeWeekData.callStatus}</span>
+          </span>
+        </div>
+
+        {/* 1. Milestones due in selected week */}
+        <div className="space-y-2.5">
+          <h4 className="text-[14px] font-semibold text-muted">
+            Milestones due in Week {activeWeekData.week}
+          </h4>
+          {activeWeekData.dueMilestones.length === 0 ? (
+            <p className="text-[14px] text-muted py-2">No milestone due in this week.</p>
+          ) : (
+            <div className="space-y-2">
+              {activeWeekData.dueMilestones.map((ms) => (
+                <button
+                  key={ms.id}
+                  type="button"
+                  data-testid={`layer2-milestone-item-${ms.id}`}
+                  onClick={() =>
+                    setDetailItem({
+                      id: ms.id,
+                      kind: 'milestone',
+                      title: ms.title,
+                      description:
+                        ms.description ||
+                        'Milestone drafted and agreed with your Career Guide.',
+                      targetWeek: Math.min(4, Math.max(1, ms.week || 1)),
+                      isDone: Boolean(ms.completed),
+                      statusLabel: ms.completed ? 'Done' : 'Not yet',
+                      guideNote: ms.guide_note,
+                      statusHistory: ms.status_history || [],
+                    })
+                  }
+                  className="w-full text-left p-4 rounded-[12px] bg-bg border border-border hover:border-primary flex items-center justify-between gap-3 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    {ms.completed ? (
+                      <CheckCircle className="w-5 h-5 text-success shrink-0" />
+                    ) : (
+                      <Circle className="w-5 h-5 text-muted shrink-0" />
+                    )}
+                    <span className="text-[16px] font-medium text-ink">{ms.title}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 text-[14px] text-muted">
+                    <span>{ms.completed ? 'Done' : 'Not yet'}</span>
+                    <ChevronRight className="w-5 h-5" />
+                  </div>
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-5 shadow-xs">
-          {/* 4-Week Progress Timeline Bar */}
-          <div className="grid grid-cols-4 gap-2">
-            {Array.from({ length: 4 }).map((_, idx) => {
-              const wk = idx + 1;
-              const isCurrent = wk === currentWeek;
-              const isPast = wk < currentWeek;
-              return (
-                <div
-                  key={wk}
-                  className={`p-2.5 rounded-xl border text-center transition-colors ${
-                    isCurrent
-                      ? 'border-[#F2B134] bg-[#F2B134]/15 text-[#13231F] dark:text-[#E6EEEA] font-semibold'
-                      : isPast
-                      ? 'border-[#2F7D5B]/40 bg-[#2F7D5B]/10 text-[#2F7D5B] dark:text-[#5FBF8F]'
-                      : 'border-[#D3DDD8]/60 dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0]'
-                  }`}
-                >
-                  <span className="text-xs block">Week {wk} of 4</span>
-                </div>
-              );
-            })}
-          </div>
+        {/* 2. Weekly goals for selected week */}
+        <div className="space-y-2.5">
+          <h4 className="text-[14px] font-semibold text-muted">
+            Week {activeWeekData.week} goals
+          </h4>
+          {(activeWeekData.week === currentWeek ? goals : activeWeekData.weekGoals).length === 0 ? (
+            <p className="text-[14px] text-muted py-2">
+              No weekly goals recorded for Week {activeWeekData.week} yet.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {(activeWeekData.week === currentWeek ? goals : activeWeekData.weekGoals).map(
+                (goal) => {
+                  const isDone = goal.status === 'done';
+                  const isPartly = goal.status === 'partly';
+                  const statusLabel = isDone ? 'Done' : isPartly ? 'Partly done' : 'Not yet';
 
-          {/* All Milestones Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {sortedMilestones.map((m) => (
-              <div
-                key={m.id}
-                data-testid="milestone-card"
-                onClick={() => toggleMilestoneComplete(m.id)}
-                className="p-3.5 rounded-xl bg-[#F1F5F2]/60 dark:bg-[#122523]/60 border border-[#D3DDD8]/70 dark:border-[#2A403C] flex items-start justify-between gap-3 cursor-pointer hover:border-[#F2B134] transition-colors"
-              >
-                <div className="space-y-0.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8A5A00] dark:text-[#F2B134]">
-                    Target: Week {Math.min(4, m.week ?? (m as any).target_week ?? 1)} of 4
-                  </span>
-                  <p className="text-xs sm:text-sm font-medium text-[#13231F] dark:text-[#E6EEEA]">
-                    {m.title}
-                  </p>
-                </div>
-                {m.completed && (
-                  <CheckCircle className="w-4 h-4 text-[#2F7D5B] dark:text-[#5FBF8F] shrink-0 mt-1" />
-                )}
-              </div>
-            ))}
-          </div>
+                  return (
+                    <button
+                      key={goal.id}
+                      type="button"
+                      data-testid={`layer2-goal-item-${goal.id}`}
+                      onClick={() =>
+                        setDetailItem({
+                          id: goal.id,
+                          kind: 'goal',
+                          title: goal.text,
+                          description:
+                            goal.description ||
+                            'Weekly focus item shared with your Career Guide.',
+                          targetWeek: goal.week_number || activeWeekData.week,
+                          isDone,
+                          statusLabel,
+                          guideNote: goal.guide_note,
+                          statusHistory: goal.status_history || [],
+                        })
+                      }
+                      className="w-full text-left p-4 rounded-[12px] bg-bg border border-border hover:border-primary flex items-center justify-between gap-3 transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        {isDone ? (
+                          <CheckCircle className="w-5 h-5 text-success shrink-0" />
+                        ) : (
+                          <Circle
+                            className={`w-5 h-5 shrink-0 ${
+                              isPartly ? 'text-warning' : 'text-muted'
+                            }`}
+                          />
+                        )}
+                        <span className="text-[16px] font-medium text-ink">{goal.text}</span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 text-[14px] text-muted">
+                        <span>{statusLabel}</span>
+                        <ChevronRight className="w-5 h-5" />
+                      </div>
+                    </button>
+                  );
+                }
+              )}
+            </div>
+          )}
+        </div>
 
-          {/* Custom milestone form toggle */}
-          <div className="pt-2 border-t border-[#D3DDD8]/60 dark:border-[#2A403C] flex items-center justify-between">
+        {/* 3. Weekly Call Guiding Note & Calendar Controls */}
+        <div className="pt-3 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[14px]">
+          <div>
+            <p className="font-medium text-ink">
+              Career Guide conversation: review your plan and next steps
+            </p>
+            <p className="text-muted">
+              30-minute call with {guideFullName} ({guideSlot}) · {activeWeekData.callStatus}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setShowMoreMilestones(!showMoreMilestones)}
-              className="text-xs font-semibold text-[#2D6B8F] dark:text-[#7FB6D6] flex items-center gap-1 cursor-pointer"
+              onClick={handleDownloadIcs}
+              className="px-3.5 py-2 rounded-[12px] border border-border bg-bg hover:bg-surface text-ink font-medium inline-flex items-center gap-1.5"
             >
-              <span>{showMoreMilestones ? 'Hide custom milestone form' : 'Add custom milestone'}</span>
-              {showMoreMilestones ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
-              )}
+              <Download className="w-4 h-4" />
+              <span>Calendar (.ics)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRescheduleModal(true)}
+              className="px-3.5 py-2 rounded-[12px] border border-border bg-bg hover:bg-surface text-ink font-medium"
+            >
+              Reschedule
             </button>
           </div>
-
-          {showMoreMilestones && (
-            <form onSubmit={handleAddMilestone} className="pt-3 flex flex-col sm:flex-row gap-2 text-xs">
-              <input
-                type="text"
-                value={newMilestoneTitle}
-                onChange={(e) => setNewMilestoneTitle(e.target.value)}
-                placeholder="Add a custom milestone..."
-                className="flex-1 px-3 py-2 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
-              />
-              <select
-                value={newMilestoneWeek}
-                onChange={(e) => setNewMilestoneWeek(Number(e.target.value))}
-                className="px-3 py-2 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
-              >
-                {[1, 2, 3, 4].map((w) => (
-                  <option key={w} value={w}>
-                    Week {w}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] font-semibold flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add</span>
-              </button>
-            </form>
-          )}
         </div>
       </section>
 
+      {/* LAYER 3: Goal / Milestone Detail Modal */}
+      <ItemDetailModal
+        item={detailItem}
+        guideName={guideFullName}
+        onClose={() => setDetailItem(null)}
+        onMarkDone={(it) => {
+          if (it.kind === 'milestone') {
+            toggleMilestoneComplete(it.id);
+          } else {
+            updateGoalStatus(it.id, it.isDone ? 'not_yet' : 'done');
+          }
+        }}
+        onAskGuide={(title) => askGuideAboutItem(title)}
+      />
+
       {/* Reschedule Modal */}
       {showRescheduleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between pb-2 border-b border-[#D3DDD8] dark:border-[#2A403C]">
-              <h3 className="font-heading text-lg text-[#13231F] dark:text-[#E6EEEA]">
-                Reschedule Weekly Call
-              </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="w-full max-w-md bg-bg border border-border rounded-[12px] p-6 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-border">
+              <h3 className="text-[20px] font-semibold text-ink">Reschedule weekly call</h3>
               <button
                 type="button"
                 onClick={() => setShowRescheduleModal(false)}
-                className="p-1 text-[#55665F] cursor-pointer"
+                className="p-1 text-muted hover:text-ink"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-[#55665F] dark:text-[#A6B8B0]">
-              Rescheduling is permitted up to 2 hours before the scheduled call time.
-            </p>
-            <form onSubmit={handleSaveReschedule} className="space-y-3 text-xs">
+            <form onSubmit={handleSaveReschedule} className="space-y-3 text-[14px]">
               <div className="space-y-1">
-                <label className="font-medium">Career Guide conversation (30 min)</label>
+                <label className="font-medium text-ink block">Career Guide call (30 min)</label>
                 <input
                   type="text"
                   value={guideSlot}
                   onChange={(e) => setGuideSlot(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
+                  className="w-full px-3.5 py-2.5 rounded-[12px] border border-border bg-surface text-ink text-[16px]"
                 />
               </div>
-              {podsEnabled && (
-                <>
-                  <div className="space-y-1">
-                    <label className="font-medium">Pod call (30 min)</label>
-                    <input
-                      type="text"
-                      value={podCallSlot}
-                      onChange={(e) => setPodCallSlot(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="font-medium">Pod check-in (15 min)</label>
-                    <input
-                      type="text"
-                      value={podCheckinSlot}
-                      onChange={(e) => setPodCheckinSlot(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-[#D3DDD8] dark:border-[#2A403C] bg-white dark:bg-[#0E1E1D]"
-                    />
-                  </div>
-                </>
-              )}
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowRescheduleModal(false)}
-                  className="px-4 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] cursor-pointer"
+                  className="px-4 py-2 rounded-[12px] border border-border text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] font-semibold cursor-pointer"
+                  className="px-5 py-2 rounded-[12px] bg-primary text-white dark:text-[#0F0E14] font-semibold"
                 >
                   Save schedule
                 </button>

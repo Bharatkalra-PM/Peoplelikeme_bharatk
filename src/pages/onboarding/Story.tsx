@@ -26,6 +26,7 @@ interface MergedPromptConfig {
   placeholder: string;
 }
 
+// Includes all 7 pilot move starting & target fields (Section 4 requirement)
 const MERGED_PROMPTS: MergedPromptConfig[] = [
   {
     key: 'where_from_to',
@@ -38,10 +39,11 @@ const MERGED_PROMPTS: MergedPromptConfig[] = [
         options: [
           'B2B Sales Lead',
           'Operations & Delivery',
-          'Customer Success',
-          'Software Engineering',
-          'Marketing & Growth',
-          'Finance & Consulting',
+          'Software Developer',
+          'Brand / Performance Marketing',
+          'Psychology / Counselling',
+          'School Teacher',
+          'Mechanical Engineering',
         ],
       },
       {
@@ -49,16 +51,17 @@ const MERGED_PROMPTS: MergedPromptConfig[] = [
         label: 'Moving into',
         options: [
           'Product Manager',
-          'Business Analyst',
+          'Investment Banking',
+          'Law (CLAT or LLB)',
+          'Learning and Development',
+          'Data Analytics',
           'Product Designer',
-          'Growth & Strategy',
-          'Data & AI Product',
-          'Engineering Management',
+          'Business Consulting',
         ],
       },
     ],
     placeholder:
-      'Example: 5 years in B2B SaaS Sales closing enterprise deals, now moving into Product Management at a growth-stage tech company.',
+      'Example: Psychology graduate and school counsellor moving into a 3-year LLB and legal practice.',
   },
   {
     key: 'pushing_and_holding',
@@ -87,7 +90,7 @@ const MERGED_PROMPTS: MergedPromptConfig[] = [
       },
     ],
     placeholder:
-      'Example: I love diagnosing customer workflow problems with engineers, but I am unsure how to frame my sales metrics for PM interviews.',
+      'Example: Unsure whether to pick CLAT PG or a 3-year LLB and how to position my counselling background.',
   },
   {
     key: 'tried_so_far',
@@ -101,16 +104,26 @@ const MERGED_PROMPTS: MergedPromptConfig[] = [
           'Rewrote my CV',
           'Updated LinkedIn',
           'Spoke to people in the role',
-          'Completed a course or teardown',
+          'Completed a course or mock test',
           'Applied to roles already',
           'Just getting started',
         ],
       },
     ],
     placeholder:
-      'Example: Rewrote my CV, completed two product teardowns, and spoke with two PMs at my company.',
+      'Example: Updated my CV, researched law entrance exams, and spoke with one alumnus.',
   },
 ];
+
+const CHIP_TO_FIELD: Record<string, string> = {
+  'B2B Sales Lead': 'Sales',
+  'Operations & Delivery': 'Operations',
+  'Software Developer': 'Software Engineering',
+  'Brand / Performance Marketing': 'Marketing',
+  'Psychology / Counselling': 'Psychology',
+  'School Teacher': 'Education & Teaching',
+  'Mechanical Engineering': 'Mechanical Engineering',
+};
 
 export const Story: React.FC = () => {
   const { storyAnswers, saveStoryAnswer, setDetailChips } = useApp();
@@ -224,7 +237,7 @@ export const Story: React.FC = () => {
       setDetailChips((prev) => ({
         ...prev,
         from_role: fromRoleChip || prev.from_role,
-        from_field: fromRoleChip ? fromRoleChip.split(' ')[0] : prev.from_field,
+        from_field: fromRoleChip ? CHIP_TO_FIELD[fromRoleChip] || fromRoleChip : prev.from_field,
         to_role: toRoleChip || prev.to_role,
       }));
     }
@@ -334,40 +347,39 @@ export const Story: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F1F5F2] dark:bg-[#122523] text-[#13231F] dark:text-[#E6EEEA] p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-bg text-ink p-4 sm:p-6 lg:p-8">
       <div className="max-w-2xl mx-auto space-y-6">
         <OnboardingProgressBar step={1} label="Your story" />
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F2B134]/15 text-[#8A5A00] dark:text-[#F2B134] text-xs font-semibold">
-              <Clock className="w-3.5 h-3.5" />
-              <span>About 3 minutes • Tap options or add a note</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-soft text-primary text-sm font-medium">
+              <Clock className="w-4 h-4" />
+              <span>About 3 minutes · Tap options or add a note</span>
             </div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-normal text-[#13231F] dark:text-[#E6EEEA]">
+            <h1 className="text-[28px] leading-tight font-semibold text-ink">
               Your story in 3 quick steps
             </h1>
-            <p className="text-sm text-[#55665F] dark:text-[#A6B8B0]">
-              Tap the options that fit you best. You can add optional text or voice notes, or skip any question.
+            <p className="text-base text-muted">
+              Tap the options that fit you best across any field. Add optional notes or skip any question.
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigate('/onboarding/background')}
-            className="self-start sm:self-auto px-4 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium text-[#55665F] dark:text-[#A6B8B0] hover:text-[#13231F] dark:hover:text-[#E6EEEA] cursor-pointer"
+            className="self-start sm:self-auto px-4 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-muted hover:text-ink cursor-pointer"
           >
             Skip for now
           </button>
         </div>
 
         {voiceError && (
-          <div className="p-3.5 rounded-xl bg-[#A8432C]/10 border border-[#A8432C]/30 text-xs text-[#A8432C] dark:text-[#E58C73]">
+          <div className="p-3.5 rounded-xl bg-surface border border-danger/40 text-sm text-danger">
             {voiceError}
           </div>
         )}
 
-        {/* 3 Merged Prompts */}
-        <div className="space-y-5">
+        <div className="space-y-4">
           {MERGED_PROMPTS.map((prompt) => {
             const isThisPromptRecording = activeVoicePrompt === prompt.key && isRecording;
             const isThisPromptTranscribing = transcribingKey === prompt.key;
@@ -377,19 +389,18 @@ export const Story: React.FC = () => {
               <div
                 key={prompt.key}
                 data-testid={`story-prompt-${prompt.key}`}
-                className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-4 shadow-xs"
+                className="bg-surface border border-border rounded-xl p-6 space-y-4"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA]">
+                  <div className="space-y-1">
+                    <h2 className="text-base font-semibold text-ink">
                       {prompt.title}
                     </h2>
-                    <p className="text-xs text-[#55665F] dark:text-[#A6B8B0]">
+                    <p className="text-sm text-muted">
                       {prompt.helper}
                     </p>
                   </div>
 
-                  {/* Optional Voice Button */}
                   <button
                     type="button"
                     onClick={() =>
@@ -398,36 +409,35 @@ export const Story: React.FC = () => {
                         : startRecording(prompt.key)
                     }
                     disabled={isThisPromptTranscribing}
-                    className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                    className={`shrink-0 px-3 py-1.5 rounded-xl text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                       isThisPromptRecording
-                        ? 'bg-[#A8432C] text-white animate-pulse'
-                        : 'border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                        ? 'bg-danger text-white'
+                        : 'border border-border bg-bg hover:bg-surface text-ink'
                     }`}
                   >
                     {isThisPromptTranscribing ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Loader2 className="w-4 h-4 animate-spin" />
                         <span>Transcribing...</span>
                       </>
                     ) : isThisPromptRecording ? (
                       <>
-                        <MicOff className="w-3.5 h-3.5" />
+                        <MicOff className="w-4 h-4" />
                         <span>Stop ({formatTimer(recordingSeconds)})</span>
                       </>
                     ) : (
                       <>
-                        <Mic className="w-3.5 h-3.5 text-[#F2B134]" />
+                        <Mic className="w-4 h-4 text-primary" />
                         <span>Voice</span>
                       </>
                     )}
                   </button>
                 </div>
 
-                {/* Tap-to-select option groups */}
                 <div className="space-y-3">
                   {prompt.groups.map((grp) => (
-                    <div key={grp.groupKey} className="space-y-1.5">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#55665F] dark:text-[#A6B8B0]">
+                    <div key={grp.groupKey} className="space-y-2">
+                      <span className="text-sm font-medium text-muted block">
                         {grp.label}
                       </span>
                       <div className="flex flex-wrap gap-2">
@@ -438,13 +448,13 @@ export const Story: React.FC = () => {
                               key={opt}
                               type="button"
                               onClick={() => toggleChip(grp.groupKey, opt)}
-                              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
+                              className={`px-3 py-1.5 rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer border ${
                                 isSelected
-                                  ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E] shadow-2xs'
-                                  : 'bg-[#F1F5F2] dark:bg-[#122523] border border-[#D3DDD8] dark:border-[#2A403C] text-[#13231F] dark:text-[#E6EEEA] hover:border-[#F2B134]'
+                                  ? 'bg-primary-soft border-primary text-primary'
+                                  : 'bg-bg border-border text-ink hover:border-primary/50'
                               }`}
                             >
-                              {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                              {isSelected && <Check className="w-4 h-4 shrink-0" />}
                               <span>{opt}</span>
                             </button>
                           );
@@ -455,17 +465,16 @@ export const Story: React.FC = () => {
                 </div>
 
                 {hasSuccessFeedback && !isThisPromptRecording && (
-                  <div className="p-2.5 rounded-xl bg-[#2F7D5B]/10 border border-[#2F7D5B]/30 flex items-center gap-2 text-xs text-[#2F7D5B] dark:text-[#5FBF8F]">
+                  <div className="p-2.5 rounded-xl bg-bg border border-border flex items-center gap-2 text-sm text-success">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
                     <span>Voice note added below.</span>
                   </div>
                 )}
 
-                {/* Optional text input with example placeholder */}
-                <div className="space-y-1 pt-1">
+                <div className="space-y-1.5 pt-1">
                   <label
                     htmlFor={`prompt-${prompt.key}`}
-                    className="text-[11px] font-medium text-[#55665F] dark:text-[#A6B8B0]"
+                    className="text-sm font-medium text-muted"
                   >
                     Optional details (text or voice)
                   </label>
@@ -477,7 +486,7 @@ export const Story: React.FC = () => {
                     }
                     placeholder={prompt.placeholder}
                     rows={2}
-                    className="w-full px-3.5 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-[#13231F] dark:text-[#E6EEEA] placeholder:text-[#55665F]/60 text-xs sm:text-sm focus:bg-white dark:focus:bg-[#0E1E1D] resize-y"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-bg text-ink placeholder:text-muted/60 text-sm resize-y"
                   />
                 </div>
               </div>
@@ -485,29 +494,28 @@ export const Story: React.FC = () => {
           })}
         </div>
 
-        {/* Bottom Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#D3DDD8] dark:border-[#2A403C]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
           <button
             type="button"
             onClick={() => navigate('/onboarding/objective')}
-            className="px-4 py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium text-[#55665F] dark:text-[#A6B8B0] hover:text-[#13231F] dark:hover:text-[#E6EEEA] flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink flex items-center gap-1.5 cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => navigate('/onboarding/background')}
-              className="px-4 py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium text-[#55665F] dark:text-[#A6B8B0] hover:text-[#13231F] dark:hover:text-[#E6EEEA] cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-muted hover:text-ink cursor-pointer"
             >
               Skip for now
             </button>
             <button
               type="button"
               onClick={handleContinue}
-              className="px-6 py-3 rounded-full bg-[#102A2E] hover:bg-[#193d43] dark:bg-[#F2B134] dark:hover:bg-[#e0a32e] text-white dark:text-[#102A2E] text-xs sm:text-sm font-semibold flex items-center gap-2 transition-colors shadow-xs cursor-pointer"
+              className="px-6 py-3 rounded-xl bg-primary hover:opacity-95 text-white text-sm font-medium flex items-center gap-2 transition-opacity cursor-pointer"
             >
               <span>Next: Your background</span>
               <ArrowRight className="w-4 h-4" />

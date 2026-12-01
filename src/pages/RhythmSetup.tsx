@@ -45,38 +45,37 @@ export const RhythmSetup: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F1F5F2] dark:bg-[#122523] text-[#13231F] dark:text-[#E6EEEA] p-4 sm:p-6 lg:p-8 flex flex-col justify-between">
+    <div className="min-h-screen bg-bg text-ink p-4 sm:p-6 lg:p-8 flex flex-col justify-between">
       <header className="max-w-2xl mx-auto w-full pt-4">
         <BrandMark />
       </header>
 
       <main className="max-w-2xl mx-auto w-full py-8 space-y-6">
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#8A5A00] dark:text-[#F2B134]">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-soft text-primary text-sm font-medium">
             <Clock className="w-4 h-4" />
             <span>Four-Week Pilot Rhythm</span>
           </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-normal text-[#13231F] dark:text-[#E6EEEA]">
+          <h1 className="text-[28px] leading-tight font-semibold text-ink">
             Set your weekly call rhythm
           </h1>
-          <p className="text-sm text-[#55665F] dark:text-[#A6B8B0]">
+          <p className="text-base text-muted">
             Confirm your weekly 30-minute Career Guide call time. You can reschedule up to 2 hours before the call.
           </p>
         </div>
 
-        <div className="space-y-5">
-          {/* Guide Slot Card */}
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between">
+        <div className="space-y-4">
+          <div className="bg-surface border border-border rounded-xl p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA]">
+                <h2 className="text-base font-semibold text-ink">
                   Weekly Career Guide Call (30 min)
                 </h2>
-                <p className="text-xs text-[#55665F] dark:text-[#A6B8B0]">
+                <p className="text-sm text-muted">
                   One-on-one session with your Career Guide every week for four weeks
                 </p>
               </div>
-              <span className="text-xs px-2.5 py-1 rounded-full bg-[#F2B134]/15 text-[#8A5A00] dark:text-[#F2B134] font-medium">
+              <span className="text-sm px-2.5 py-1 rounded-full bg-primary-soft text-primary font-medium shrink-0">
                 1:1 Call
               </span>
             </div>
@@ -87,49 +86,44 @@ export const RhythmSetup: React.FC = () => {
                   key={slot}
                   type="button"
                   onClick={() => setGuideSlot(slot)}
-                  className={`p-3 rounded-xl text-xs font-medium text-left transition-colors flex items-center justify-between cursor-pointer ${
+                  className={`p-3 rounded-xl text-sm font-medium text-left border transition-colors flex items-center justify-between cursor-pointer ${
                     guideSlot === slot
-                      ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E]'
-                      : 'border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                      ? 'bg-primary-soft border-primary text-primary'
+                      : 'bg-bg border-border text-ink hover:border-primary/50'
                   }`}
                 >
                   <span>{slot}</span>
-                  {guideSlot === slot && <Check className="w-3.5 h-3.5" />}
+                  {guideSlot === slot && <Check className="w-4 h-4" />}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Pod Slots Card — ONLY when podsEnabled is true */}
           {podsEnabled && (
-            <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 space-y-4 shadow-xs">
+            <div className="bg-surface border border-border rounded-xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-                    Pod Sessions
-                  </h2>
-                  <p className="text-xs text-[#55665F] dark:text-[#A6B8B0]">
-                    A 30-min structured call and a 15-min check-in
-                  </p>
+                  <h2 className="text-base font-semibold text-ink">Pod Sessions</h2>
+                  <p className="text-sm text-muted">A 30-min structured call and a 15-min check-in</p>
                 </div>
-                <span className="text-xs px-2.5 py-1 rounded-full bg-[#2F7D5B]/10 text-[#2F7D5B] dark:text-[#5FBF8F] font-medium">
+                <span className="text-sm px-2.5 py-1 rounded-full bg-bg border border-border text-ink font-medium">
                   Pod Group
                 </span>
               </div>
 
-              <div className="space-y-3 pt-1 text-xs">
+              <div className="space-y-3 pt-1 text-sm">
                 <div className="space-y-1">
-                  <span className="font-medium text-[#55665F] dark:text-[#A6B8B0]">Weekly 30-min Pod Call</span>
+                  <span className="font-medium text-muted">Weekly 30-min Pod Call</span>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {POD_CALL_OPTIONS.map((opt) => (
                       <button
                         key={opt}
                         type="button"
                         onClick={() => setPodCallSlot(opt)}
-                        className={`p-2.5 rounded-xl font-medium text-left transition-colors ${
+                        className={`p-2.5 rounded-xl font-medium text-left border transition-colors ${
                           podCallSlot === opt
-                            ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E]'
-                            : 'border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                            ? 'bg-primary-soft border-primary text-primary'
+                            : 'bg-bg border-border text-ink'
                         }`}
                       >
                         {opt}
@@ -139,17 +133,17 @@ export const RhythmSetup: React.FC = () => {
                 </div>
 
                 <div className="space-y-1 pt-2">
-                  <span className="font-medium text-[#55665F] dark:text-[#A6B8B0]">Weekly 15-min Pod Check-in</span>
+                  <span className="font-medium text-muted">Weekly 15-min Pod Check-in</span>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {POD_CHECKIN_OPTIONS.map((opt) => (
                       <button
                         key={opt}
                         type="button"
                         onClick={() => setPodCheckinSlot(opt)}
-                        className={`p-2.5 rounded-xl font-medium text-left transition-colors ${
+                        className={`p-2.5 rounded-xl font-medium text-left border transition-colors ${
                           podCheckinSlot === opt
-                            ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E]'
-                            : 'border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                            ? 'bg-primary-soft border-primary text-primary'
+                            : 'bg-bg border-border text-ink'
                         }`}
                       >
                         {opt}
@@ -161,18 +155,17 @@ export const RhythmSetup: React.FC = () => {
             </div>
           )}
 
-          {/* Video link & Calendar export preview */}
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="bg-surface border border-border rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#2D6B8F]/10 text-[#2D6B8F] dark:text-[#7FB6D6] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
                 <Video className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs font-medium text-[#13231F] dark:text-[#E6EEEA]">
-                  Encrypted Jitsi Video Room &amp; Calendar Invite
+                <p className="text-sm font-medium text-ink">
+                  Encrypted Video Room &amp; Calendar Invite
                 </p>
-                <p className="text-[11px] text-[#55665F] dark:text-[#A6B8B0]">
-                  No software installation required • Reschedule up to 2 hours before call
+                <p className="text-sm text-muted">
+                  No software installation required · Reschedule up to 2 hours before call
                 </p>
               </div>
             </div>
@@ -180,28 +173,27 @@ export const RhythmSetup: React.FC = () => {
             <button
               type="button"
               onClick={handleDownloadCalendar}
-              className="px-4 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523] text-xs font-medium flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink flex items-center gap-2 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>{downloaded ? '✓ Calendar invite downloaded' : 'Add to calendar (.ics)'}</span>
+              <Download className="w-4 h-4" />
+              <span>{downloaded ? 'Calendar invite downloaded' : 'Add to calendar (.ics)'}</span>
             </button>
           </div>
         </div>
 
-        {/* Start Pilot Button */}
         <div className="flex justify-end pt-2">
           <button
             type="button"
             onClick={handleFinish}
-            className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-[#102A2E] hover:bg-[#193d43] dark:bg-[#F2B134] dark:hover:bg-[#e0a32e] text-white dark:text-[#102A2E] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
+            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-primary hover:opacity-95 text-white text-base font-medium flex items-center justify-center gap-2 transition-opacity cursor-pointer"
           >
             <span>Confirm schedule &amp; enter Week 1</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-5 h-5" />
           </button>
         </div>
       </main>
 
-      <footer className="text-center text-xs text-[#55665F] dark:text-[#A6B8B0] py-4">
+      <footer className="text-center text-sm text-muted py-4">
         Rescheduling is permitted up to 2 hours before call start time.
       </footer>
     </div>

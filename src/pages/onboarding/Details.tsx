@@ -16,15 +16,34 @@ import {
   UserCheck,
 } from 'lucide-react';
 
+const STARTING_ROLE_QUICK_PICKS = [
+  { role: 'B2B Sales Lead', field: 'Sales' },
+  { role: 'Operations & Delivery', field: 'Operations' },
+  { role: 'Software Developer', field: 'Software Engineering' },
+  { role: 'Brand / Performance Marketer', field: 'Marketing' },
+  { role: 'Psychology / Counsellor', field: 'Psychology' },
+  { role: 'School Teacher', field: 'Education & Teaching' },
+  { role: 'Mechanical Engineer', field: 'Mechanical Engineering' },
+];
+
+const TARGET_ROLE_QUICK_PICKS = [
+  'Product Manager',
+  'Investment Banking',
+  'Law (CLAT or LLB)',
+  'Learning and Development',
+  'Data Analytics',
+  'Product Designer',
+];
+
 const POPULAR_CITIES = [
   'Bengaluru',
   'Mumbai',
   'Delhi NCR',
   'Hyderabad',
   'Pune',
+  'Chennai',
   'London',
   'New York',
-  'San Francisco',
   'Singapore',
   'Remote',
 ];
@@ -47,7 +66,7 @@ const AVAILABILITY_OPTIONS = [
 ];
 
 const COMMON_CONSTRAINTS = [
-  'Self-taught tech knowledge',
+  'Self-taught domain skills',
   'Notice period: 60 days',
   'Caregiving duties',
   'Target salary parity',
@@ -131,44 +150,92 @@ export const Details: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F1F5F2] dark:bg-[#122523] text-[#13231F] dark:text-[#E6EEEA] p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-bg text-ink p-4 sm:p-6 lg:p-8">
       <div className="max-w-2xl mx-auto space-y-8">
         <OnboardingProgressBar step={3} label="A few details" />
 
         <div className="space-y-2">
-          <h1 className="font-heading text-2xl sm:text-3xl font-normal text-[#13231F] dark:text-[#E6EEEA]">
+          <h1 className="text-[28px] leading-tight font-semibold text-ink">
             A few details
           </h1>
-          <p className="text-sm text-[#55665F] dark:text-[#A6B8B0]">
-            Share your role, experience, city, schedule, and what matters most so we can match you with the right Career Guide and pod.
+          <p className="text-base text-muted">
+            Share your starting field, target field, schedule, and priorities so we match you with the right Career Guide.
           </p>
         </div>
 
-        <div className="space-y-6">
-          {/* Role, Industry & Experience */}
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-4 shadow-xs">
-            <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-              <Briefcase className="w-4 h-4 text-[#F2B134]" />
-              <span>Your role & experience</span>
+        <div className="space-y-4">
+          <div className="bg-surface border border-border rounded-xl p-6 space-y-4">
+            <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+              <Briefcase className="w-5 h-5 text-primary" />
+              <span>Your role &amp; target field</span>
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="space-y-2">
+              <span className="text-sm font-medium text-muted block">Tap starting field</span>
+              <div className="flex flex-wrap gap-2">
+                {STARTING_ROLE_QUICK_PICKS.map((item) => {
+                  const active = fromRole.toLowerCase() === item.role.toLowerCase();
+                  return (
+                    <button
+                      key={item.role}
+                      type="button"
+                      onClick={() => {
+                        setFromRole(item.role);
+                        setFromField(item.field);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-primary-soft border-primary text-primary'
+                          : 'bg-bg border-border text-ink hover:border-primary/50'
+                      }`}
+                    >
+                      {item.role}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-sm font-medium text-muted block">Tap target field</span>
+              <div className="flex flex-wrap gap-2">
+                {TARGET_ROLE_QUICK_PICKS.map((target) => {
+                  const active = toRole.toLowerCase() === target.toLowerCase();
+                  return (
+                    <button
+                      key={target}
+                      type="button"
+                      onClick={() => setToRole(target)}
+                      className={`px-3 py-1.5 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-primary-soft border-primary text-primary'
+                          : 'bg-bg border-border text-ink hover:border-primary/50'
+                      }`}
+                    >
+                      {target}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm pt-2">
               <div className="space-y-1">
-                <label htmlFor="details-industry" className="font-medium text-[#55665F] dark:text-[#A6B8B0]">
-                  Industry
+                <label htmlFor="details-industry" className="font-medium text-muted">
+                  Starting industry / field
                 </label>
                 <input
                   id="details-industry"
                   type="text"
                   value={fromField}
                   onChange={(e) => setFromField(e.target.value)}
-                  placeholder="e.g. Sales, Consumer goods, Engineering"
-                  className="w-full px-3.5 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-sm text-[#13231F] dark:text-[#E6EEEA]"
+                  placeholder="e.g. Psychology, Marketing, Teaching"
+                  className="w-full px-3.5 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="details-current-role" className="font-medium text-[#55665F] dark:text-[#A6B8B0]">
+                <label htmlFor="details-current-role" className="font-medium text-muted">
                   Current role
                 </label>
                 <input
@@ -176,13 +243,13 @@ export const Details: React.FC = () => {
                   type="text"
                   value={fromRole}
                   onChange={(e) => setFromRole(e.target.value)}
-                  placeholder="e.g. B2B Sales Lead"
-                  className="w-full px-3.5 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-sm text-[#13231F] dark:text-[#E6EEEA]"
+                  placeholder="e.g. Counsellor, Brand Marketer"
+                  className="w-full px-3.5 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="details-years" className="font-medium text-[#55665F] dark:text-[#A6B8B0]">
+                <label htmlFor="details-years" className="font-medium text-muted">
                   Years of experience
                 </label>
                 <input
@@ -192,35 +259,34 @@ export const Details: React.FC = () => {
                   max={45}
                   value={yearsExperience}
                   onChange={(e) => setYearsExperience(parseInt(e.target.value) || 0)}
-                  className="w-full px-3.5 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-sm text-[#13231F] dark:text-[#E6EEEA]"
+                  className="w-full px-3.5 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="details-target-role" className="font-medium text-[#55665F] dark:text-[#A6B8B0]">
-                  Target role
+                <label htmlFor="details-target-role" className="font-medium text-muted">
+                  Target role / field
                 </label>
                 <input
                   id="details-target-role"
                   type="text"
                   value={toRole}
                   onChange={(e) => setToRole(e.target.value)}
-                  placeholder="e.g. Product Manager, Product Designer"
-                  className="w-full px-3.5 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-sm text-[#13231F] dark:text-[#E6EEEA]"
+                  placeholder="e.g. Law (CLAT or LLB), Data Analytics"
+                  className="w-full px-3.5 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
                 />
               </div>
             </div>
           </div>
 
-          {/* City Selection */}
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-3 shadow-xs">
+          <div className="bg-surface border border-border rounded-xl p-6 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-[#F2B134]" />
+              <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-primary" />
                 <span>City</span>
               </h2>
-              <span className="text-xs text-[#55665F] dark:text-[#A6B8B0]">
-                Selected: <strong className="text-[#13231F] dark:text-[#E6EEEA]">{city || 'None'}</strong>
+              <span className="text-sm text-muted">
+                Selected: <strong className="text-ink">{city || 'None'}</strong>
               </span>
             </div>
 
@@ -232,13 +298,13 @@ export const Details: React.FC = () => {
                     key={c}
                     type="button"
                     onClick={() => setCity(c)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-xl text-sm font-medium border transition-colors cursor-pointer flex items-center gap-1.5 ${
                       isSelected
-                        ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E] shadow-xs'
-                        : 'border border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                        ? 'bg-primary-soft border-primary text-primary'
+                        : 'bg-bg border-border text-ink hover:border-primary/50'
                     }`}
                   >
-                    {isSelected && <Check className="w-3.5 h-3.5" />}
+                    {isSelected && <Check className="w-4 h-4" />}
                     <span>{c}</span>
                   </button>
                 );
@@ -246,55 +312,54 @@ export const Details: React.FC = () => {
             </div>
 
             <div className="pt-2">
-              <label className="text-[11px] font-medium text-[#55665F] dark:text-[#A6B8B0]">
+              <label className="text-sm font-medium text-muted">
                 Or enter another city:
               </label>
               <input
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g. Toronto, Berlin, Chennai"
-                className="w-full mt-1 px-3.5 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-[#13231F] dark:text-[#E6EEEA] text-sm focus:bg-white dark:focus:bg-[#0E1E1D]"
+                placeholder="e.g. Kolkata, Ahmedabad, Remote"
+                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-border bg-bg text-ink text-sm"
               />
             </div>
           </div>
 
-          {/* What matters most */}
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-3 shadow-xs">
-            <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-              <Target className="w-4 h-4 text-[#F2B134]" />
+          <div className="bg-surface border border-border rounded-xl p-6 space-y-3">
+            <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+              <Target className="w-5 h-5 text-primary" />
               <span>What matters most</span>
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              {PRIORITY_OPTIONS.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => setPriority(opt)}
-                  className={`p-3 rounded-xl text-xs font-medium text-left transition-all cursor-pointer flex items-center justify-between ${
-                    priority.toLowerCase().includes(opt.toLowerCase())
-                      ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E] shadow-xs'
-                      : 'border border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
-                  }`}
-                >
-                  <span>{opt}</span>
-                  {priority.toLowerCase().includes(opt.toLowerCase()) && (
-                    <Check className="w-4 h-4 shrink-0 ml-1" />
-                  )}
-                </button>
-              ))}
+              {PRIORITY_OPTIONS.map((opt) => {
+                const active = priority.toLowerCase().includes(opt.toLowerCase());
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setPriority(opt)}
+                    className={`p-3 rounded-xl text-sm font-medium text-left border transition-colors cursor-pointer flex items-center justify-between ${
+                      active
+                        ? 'bg-primary-soft border-primary text-primary'
+                        : 'bg-bg border-border text-ink hover:border-primary/50'
+                    }`}
+                  >
+                    <span>{opt}</span>
+                    {active && <Check className="w-4 h-4 shrink-0 ml-1" />}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* When you're free */}
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-3 shadow-xs">
+          <div className="bg-surface border border-border rounded-xl p-6 space-y-3">
             <div>
-              <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#F2B134]" />
-                <span>When you're free</span>
+              <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+                <Clock className="w-5 h-5 text-primary" />
+                <span>When you&apos;re free</span>
               </h2>
-              <p className="text-xs text-[#55665F] dark:text-[#A6B8B0] mt-0.5">
-                Concrete time windows so we match you with a Career Guide and pod whose schedules overlap.
+              <p className="text-sm text-muted mt-0.5">
+                Choose time windows that overlap with Career Guides.
               </p>
             </div>
 
@@ -306,18 +371,16 @@ export const Details: React.FC = () => {
                     key={opt}
                     type="button"
                     onClick={() => toggleAvailability(opt)}
-                    className={`w-full p-3 rounded-xl text-xs font-medium flex items-center justify-between transition-all cursor-pointer ${
+                    className={`w-full p-3 rounded-xl text-sm font-medium border flex items-center justify-between transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E] shadow-xs'
-                        : 'border border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                        ? 'bg-primary-soft border-primary text-primary'
+                        : 'bg-bg border-border text-ink hover:border-primary/50'
                     }`}
                   >
                     <span>{opt}</span>
                     <div
                       className={`w-4 h-4 rounded-full flex items-center justify-center border ${
-                        selected
-                          ? 'border-white dark:border-[#102A2E] bg-white/20'
-                          : 'border-[#55665F]'
+                        selected ? 'border-primary bg-primary text-white' : 'border-muted'
                       }`}
                     >
                       {selected && <Check className="w-3 h-3" />}
@@ -328,10 +391,9 @@ export const Details: React.FC = () => {
             </div>
           </div>
 
-          {/* Who depends on you */}
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-3 shadow-xs">
-            <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#2D6B8F]" />
+          <div className="bg-surface border border-border rounded-xl p-6 space-y-3">
+            <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+              <Users className="w-5 h-5 text-primary" />
               <span>Who depends on you</span>
             </h2>
             <div className="flex flex-wrap gap-2 pt-1">
@@ -340,10 +402,10 @@ export const Details: React.FC = () => {
                   key={opt}
                   type="button"
                   onClick={() => setDependants(opt)}
-                  className={`px-3.5 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
                     dependants === opt
-                      ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E]'
-                      : 'border border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                      ? 'bg-primary-soft border-primary text-primary'
+                      : 'bg-bg border-border text-ink hover:border-primary/50'
                   }`}
                 >
                   {opt}
@@ -352,14 +414,13 @@ export const Details: React.FC = () => {
             </div>
           </div>
 
-          {/* Optional: Prefer a Career Guide of a particular gender */}
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-3 shadow-xs">
+          <div className="bg-surface border border-border rounded-xl p-6 space-y-3">
             <div>
-              <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-[#2F7D5B]" />
+              <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+                <UserCheck className="w-5 h-5 text-primary" />
                 <span>Prefer a Career Guide of a particular gender (optional)</span>
               </h2>
-              <p className="text-xs text-[#55665F] dark:text-[#A6B8B0] mt-0.5">
+              <p className="text-sm text-muted mt-0.5">
                 Used only if you choose a preference.
               </p>
             </div>
@@ -369,10 +430,10 @@ export const Details: React.FC = () => {
                   key={g}
                   type="button"
                   onClick={() => setPreferredGender(g)}
-                  className={`px-3.5 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
                     preferredGender === g
-                      ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E]'
-                      : 'border border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                      ? 'bg-primary-soft border-primary text-primary'
+                      : 'bg-bg border-border text-ink hover:border-primary/50'
                   }`}
                 >
                   {g}
@@ -381,10 +442,9 @@ export const Details: React.FC = () => {
             </div>
           </div>
 
-          {/* Constraints */}
-          <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-5 space-y-3 shadow-xs">
-            <h2 className="text-sm font-semibold text-[#13231F] dark:text-[#E6EEEA] flex items-center gap-2">
-              <Shield className="w-4 h-4 text-[#2F7D5B]" />
+          <div className="bg-surface border border-border rounded-xl p-6 space-y-3">
+            <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+              <Shield className="w-5 h-5 text-primary" />
               <span>Specific constraints (optional)</span>
             </h2>
             <div className="flex flex-wrap gap-2 pt-1">
@@ -395,10 +455,10 @@ export const Details: React.FC = () => {
                     key={opt}
                     type="button"
                     onClick={() => toggleConstraint(opt)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E]'
-                        : 'border border-[#D3DDD8] dark:border-[#2A403C] text-[#55665F] dark:text-[#A6B8B0] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]'
+                        ? 'bg-primary-soft border-primary text-primary'
+                        : 'bg-bg border-border text-ink hover:border-primary/50'
                     }`}
                   >
                     {opt}
@@ -416,12 +476,12 @@ export const Details: React.FC = () => {
                   e.key === 'Enter' && (e.preventDefault(), addCustomConstraint())
                 }
                 placeholder="Add other constraint..."
-                className="flex-1 px-3 py-1.5 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#F1F5F2]/40 dark:bg-[#122523]/40 text-xs text-[#13231F] dark:text-[#E6EEEA]"
+                className="flex-1 px-3 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
               />
               <button
                 type="button"
                 onClick={addCustomConstraint}
-                className="px-3.5 py-1.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium hover:bg-[#F1F5F2] dark:hover:bg-[#122523] cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink cursor-pointer"
               >
                 Add
               </button>
@@ -429,21 +489,20 @@ export const Details: React.FC = () => {
           </div>
         </div>
 
-        {/* Navigation */}
-        <div className="flex items-center justify-between pt-4 border-t border-[#D3DDD8] dark:border-[#2A403C]">
+        <div className="flex items-center justify-between pt-4 border-t border-border">
           <button
             type="button"
             onClick={() => navigate('/onboarding/background')}
-            className="px-4 py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium text-[#55665F] dark:text-[#A6B8B0] hover:text-[#13231F] dark:hover:text-[#E6EEEA] flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink flex items-center gap-1.5 cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
           </button>
 
           <button
             type="button"
             onClick={handleContinue}
-            className="px-6 py-3 rounded-full bg-[#102A2E] hover:bg-[#193d43] dark:bg-[#F2B134] dark:hover:bg-[#e0a32e] text-white dark:text-[#102A2E] text-xs sm:text-sm font-medium flex items-center gap-2 transition-colors shadow-xs cursor-pointer"
+            className="px-6 py-3 rounded-xl bg-primary hover:opacity-95 text-white text-sm font-medium flex items-center gap-2 transition-opacity cursor-pointer"
           >
             <span>Next: Confirm your move</span>
             <ArrowRight className="w-4 h-4" />

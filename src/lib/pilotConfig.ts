@@ -1,5 +1,6 @@
-// Central Pilot Configuration, Feature Flag (PODS_ENABLED), Pilot Moves, Waitlist,
-// Month 2 Price Test Assignment, Call Attendance, Ratings, and Go/No-Go Cohort Metrics.
+// Central Pilot Configuration, Feature Flags (PODS_ENABLED, DEMO_SKIP_OTP),
+// 7 Pilot Moves across fields, Demo Profile Matching Switch, Waitlist,
+// Month 2 Price Test Assignment, and Go/No-Go Cohort Metrics.
 
 export function isPodsEnabled(): boolean {
   try {
@@ -17,9 +18,32 @@ export function isPodsEnabled(): boolean {
   }
 }
 
+const INCLUDE_DEMO_GUIDES_KEY = 'plm_include_demo_guides_v1';
+
+export function loadIncludeDemoGuides(): boolean {
+  try {
+    const raw = localStorage.getItem(INCLUDE_DEMO_GUIDES_KEY);
+    if (raw === 'false') return false;
+    if (raw === 'true') return true;
+    return true; // Enabled by default so demo career changers on new moves see matches; admin can toggle off with 1 click
+  } catch {
+    return true;
+  }
+}
+
+export function saveIncludeDemoGuides(include: boolean): void {
+  try {
+    localStorage.setItem(INCLUDE_DEMO_GUIDES_KEY, include ? 'true' : 'false');
+  } catch {
+    // ignore
+  }
+}
+
 export interface PilotMove {
   id: string;
   label: string;
+  startingExample: string;
+  targetExample: string;
   fromKeywords: string[];
   toKeywords: string[];
   active: boolean;
@@ -28,7 +52,9 @@ export interface PilotMove {
 export const DEFAULT_PILOT_MOVES: PilotMove[] = [
   {
     id: 'pilot-sales-product',
-    label: 'Sales to Product',
+    label: 'Sales to product',
+    startingExample: 'B2B or consumer sales, 3 to 7 years',
+    targetExample: 'Product manager or associate PM',
     fromKeywords: [
       'sales',
       'account executive',
@@ -40,43 +66,14 @@ export const DEFAULT_PILOT_MOVES: PilotMove[] = [
       'account manager',
       'retail',
     ],
-    toKeywords: [
-      'product',
-      'pm',
-      'associate pm',
-      'apm',
-      'product manager',
-    ],
-    active: true,
-  },
-  {
-    id: 'pilot-dev-product',
-    label: 'Developer to Product',
-    fromKeywords: [
-      'developer',
-      'engineer',
-      'software',
-      'frontend',
-      'backend',
-      'full stack',
-      'swe',
-      'engineering',
-      'qa',
-      'architect',
-    ],
-    toKeywords: [
-      'product',
-      'pm',
-      'technical product',
-      'tpm',
-      'product manager',
-      'engineering management',
-    ],
+    toKeywords: ['product', 'pm', 'associate pm', 'apm', 'product manager'],
     active: true,
   },
   {
     id: 'pilot-ops-product',
-    label: 'Operations to Product',
+    label: 'Operations to product',
+    startingExample: 'Operations, strategy or customer success',
+    targetExample: 'Product manager or product designer',
     fromKeywords: [
       'operations',
       'strategy',
@@ -87,50 +84,138 @@ export const DEFAULT_PILOT_MOVES: PilotMove[] = [
       'program',
       'consultant',
       'consulting',
+    ],
+    toKeywords: ['product', 'pm', 'product manager', 'product designer', 'designer', 'ux'],
+    active: true,
+  },
+  {
+    id: 'pilot-dev-product',
+    label: 'Developer to product',
+    startingExample: 'Frontend, backend or full-stack engineer',
+    targetExample: 'Product manager or technical PM',
+    fromKeywords: [
+      'developer',
+      'engineer',
+      'software',
+      'frontend',
+      'backend',
+      'full stack',
+      'swe',
+      'engineering',
+      'qa',
+    ],
+    toKeywords: ['product', 'pm', 'technical product', 'tpm', 'product manager'],
+    active: true,
+  },
+  {
+    id: 'pilot-marketing-ib',
+    label: 'Marketing to investment banking',
+    startingExample: 'Brand or performance marketer, 4 to 8 years',
+    targetExample: 'Investment banking analyst or associate',
+    fromKeywords: [
       'marketing',
       'brand',
+      'performance marketing',
+      'performance marketer',
+      'growth',
+      'digital marketing',
+      'media',
+      'communications',
     ],
     toKeywords: [
-      'product',
-      'pm',
-      'product manager',
-      'product designer',
-      'designer',
-      'ux',
-      'growth',
+      'investment banking',
+      'banking',
+      'ib',
+      'm&a',
+      'corporate finance',
+      'valuation',
+      'investment banker',
     ],
     active: true,
   },
   {
-    id: 'pilot-ops-ba',
-    label: 'Operations to Business Analyst',
+    id: 'pilot-psych-law',
+    label: 'Psychology to law',
+    startingExample: 'Psychology graduate or counsellor',
+    targetExample: 'Law school (CLAT or LLB) and a legal career',
     fromKeywords: [
-      'operations',
-      'ops',
-      'finance',
-      'sales',
-      'marketing',
-      'strategy',
-      'support',
-      'supply chain',
-      'logistics',
-      'analyst',
-      'consulting',
+      'psychology',
+      'counsellor',
+      'counselor',
+      'therapist',
+      'behavioral',
+      'behavioural',
+      'mental health',
+      'clinical psychology',
+      'social work',
     ],
     toKeywords: [
-      'business analyst',
+      'law',
+      'legal',
+      'llb',
+      'clat',
+      'lawyer',
+      'litigation',
+      'advocate',
+      'corporate law',
+    ],
+    active: true,
+  },
+  {
+    id: 'pilot-teaching-ld',
+    label: 'Teaching to learning and development',
+    startingExample: 'School teacher, 5+ years',
+    targetExample: 'Corporate L&D or instructional design',
+    fromKeywords: [
+      'teacher',
+      'teaching',
+      'educator',
+      'school',
+      'faculty',
+      'professor',
+      'academic',
+      'curriculum',
+    ],
+    toKeywords: [
+      'learning and development',
+      'l&d',
+      'instructional design',
+      'instructional designer',
+      'corporate training',
+      'learning experience',
+      'enablement',
+    ],
+    active: true,
+  },
+  {
+    id: 'pilot-mech-data',
+    label: 'Mechanical engineering to data analytics',
+    startingExample: 'Plant or design engineer',
+    targetExample: 'Data analyst',
+    fromKeywords: [
+      'mechanical',
+      'plant engineer',
+      'design engineer',
+      'manufacturing',
+      'automotive',
+      'industrial',
+      'production engineer',
+      'process engineer',
+    ],
+    toKeywords: [
       'data analyst',
-      'analyst',
+      'data analytics',
+      'business analyst',
       'analytics',
-      'data',
       'bi',
-      'strategy',
+      'data science',
+      'data',
     ],
     active: true,
   },
 ];
 
-const PILOT_MOVES_KEY = 'plm_pilot_moves_v1';
+const PILOT_MOVES_KEY = 'plm_pilot_moves_v2';
 const WAITLIST_KEY = 'plm_pilot_waitlist_v1';
 const MONTH2_OFFERS_KEY = 'plm_month2_offers_v1';
 const PILOT_THRESHOLDS_KEY = 'plm_pilot_thresholds_v1';
@@ -151,7 +236,7 @@ export function savePilotMoves(moves: PilotMove[]): void {
   try {
     localStorage.setItem(PILOT_MOVES_KEY, JSON.stringify(moves));
   } catch {
-    // ignore storage errors
+    // ignore
   }
 }
 
@@ -203,22 +288,22 @@ const DEFAULT_WAITLIST: WaitlistEntry[] = [
   {
     id: 'wl-seed-1',
     user_id: 'user-wl-1',
-    full_name: 'Riya Sharma',
-    email: 'riya.s@example.com',
-    city: 'Mumbai',
-    from_role: 'High School Teacher',
-    to_role: 'Instructional Designer',
-    created_at: '2025-03-07T10:15:00Z',
-  },
-  {
-    id: 'wl-seed-2',
-    user_id: 'user-wl-2',
     full_name: 'Karan Mehta',
     email: 'karan.m@example.com',
     city: 'Delhi NCR',
     from_role: 'Civil Site Engineer',
-    to_role: 'Sustainability Consultant',
+    to_role: 'Landscape Architect',
     created_at: '2025-03-08T14:20:00Z',
+  },
+  {
+    id: 'wl-seed-2',
+    user_id: 'user-wl-2',
+    full_name: 'Zoya Khan',
+    email: 'zoya.k@example.com',
+    city: 'Mumbai',
+    from_role: 'Hospitality Manager',
+    to_role: 'Aviation Operations',
+    created_at: '2025-03-09T10:15:00Z',
   },
 ];
 
@@ -479,7 +564,7 @@ export interface PilotCohortParticipant {
   callsAttendedOf4: number;
   attendedWeek3Call: boolean;
   metHalfWeeklyGoals: boolean;
-  overallGuideRating: number; // 1 to 5
+  overallGuideRating: number;
   weeklyRatings: { week: number; score: number; comment?: string }[];
 }
 
@@ -522,8 +607,8 @@ export const DEFAULT_PILOT_COHORT: PilotCohortData = {
     {
       id: 'changer-2',
       name: 'Claire W.',
-      move: 'B2B Account Executive → Product Manager',
-      guideName: 'Sarah M.',
+      move: 'Brand Marketing → Investment Banking',
+      guideName: 'Rohan V.',
       callsAttendedOf4: 3,
       attendedWeek3Call: true,
       metHalfWeeklyGoals: true,
@@ -532,9 +617,9 @@ export const DEFAULT_PILOT_COHORT: PilotCohortData = {
     },
     {
       id: 'changer-3',
-      name: 'Rohit V.',
-      move: 'Operations Lead → Product Manager',
-      guideName: 'Vikram S.',
+      name: 'Nandini R.',
+      move: 'Psychology → Law (3-year LLB)',
+      guideName: 'Advika N.',
       callsAttendedOf4: 4,
       attendedWeek3Call: true,
       metHalfWeeklyGoals: true,
@@ -544,8 +629,8 @@ export const DEFAULT_PILOT_COHORT: PilotCohortData = {
     {
       id: 'changer-4',
       name: 'Priya S.',
-      move: 'Customer Success → Product Manager',
-      guideName: 'Vikram S.',
+      move: 'School Teaching → Corporate L&D',
+      guideName: 'Deepa R.',
       callsAttendedOf4: 3,
       attendedWeek3Call: true,
       metHalfWeeklyGoals: true,
@@ -555,8 +640,8 @@ export const DEFAULT_PILOT_COHORT: PilotCohortData = {
     {
       id: 'changer-5',
       name: 'Mira N.',
-      move: 'Strategy Consultant → Product Designer',
-      guideName: 'Meera B.',
+      move: 'Mechanical Engineering → Data Analytics',
+      guideName: 'Siddharth G.',
       callsAttendedOf4: 3,
       attendedWeek3Call: true,
       metHalfWeeklyGoals: true,
@@ -566,8 +651,8 @@ export const DEFAULT_PILOT_COHORT: PilotCohortData = {
     {
       id: 'changer-6',
       name: 'James P.',
-      move: 'Operations Analyst → Business Analyst',
-      guideName: 'Marcus T.',
+      move: 'Operations → Product Manager',
+      guideName: 'Vikram S.',
       callsAttendedOf4: 3,
       attendedWeek3Call: true,
       metHalfWeeklyGoals: true,
@@ -611,7 +696,7 @@ export const DEFAULT_PILOT_COHORT: PilotCohortData = {
   guides: [
     { id: 'guide-arjun-k', name: 'Arjun K.', finishedAllFourWeeks: true, wouldGuideAgain: true },
     { id: 'guide-vikram-s', name: 'Vikram S.', finishedAllFourWeeks: true, wouldGuideAgain: true },
-    { id: 'guide-sarah-m', name: 'Sarah M.', finishedAllFourWeeks: true, wouldGuideAgain: true },
+    { id: 'guide-advika-n', name: 'Advika N.', finishedAllFourWeeks: true, wouldGuideAgain: true },
     { id: 'guide-ananya-r', name: 'Ananya R.', finishedAllFourWeeks: true, wouldGuideAgain: true },
     { id: 'guide-meera-b', name: 'Meera B.', finishedAllFourWeeks: true, wouldGuideAgain: false },
   ],

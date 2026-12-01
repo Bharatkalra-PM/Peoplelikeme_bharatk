@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { AlertCircle, HeartHandshake, ShieldAlert, X } from 'lucide-react';
+import { AlertCircle, HeartHandshake, ShieldAlert, X, Check } from 'lucide-react';
 
 export const ReportModal: React.FC = () => {
   const { reportModalUser, setReportModalUser, submitReport } = useApp();
@@ -22,21 +22,21 @@ export const ReportModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/40">
       <div
-        className="w-full max-w-lg bg-[#FFFFFF] dark:bg-[#0E1E1D] text-[#13231F] dark:text-[#E6EEEA] border-t sm:border border-[#D3DDD8] dark:border-[#2A403C] rounded-t-2xl sm:rounded-2xl p-6 shadow-xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg bg-bg text-ink border-t sm:border border-border rounded-t-xl sm:rounded-xl p-6 shadow-sm max-h-[90vh] overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="report-modal-title"
       >
-        <div className="flex items-center justify-between pb-3 border-b border-[#D3DDD8] dark:border-[#2A403C]">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#102A2E] dark:text-[#E6EEEA]">
-            <ShieldAlert className="w-4 h-4 text-[#A8432C] dark:text-[#E58C73]" />
+        <div className="flex items-center justify-between pb-3 border-b border-border">
+          <div className="flex items-center gap-2 text-base font-semibold text-ink">
+            <ShieldAlert className="w-5 h-5 text-danger" />
             <span id="report-modal-title">Report a concern</span>
           </div>
           <button
             onClick={() => setReportModalUser(null)}
-            className="p-1 rounded-full text-[#55665F] hover:text-[#13231F] dark:hover:text-[#E6EEEA] hover:bg-[#F1F5F2] dark:hover:bg-[#122523]"
+            className="p-1.5 rounded-lg border border-border text-muted hover:text-ink"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -45,60 +45,60 @@ export const ReportModal: React.FC = () => {
 
         {submitted ? (
           <div className="py-8 text-center space-y-2">
-            <div className="w-10 h-10 rounded-full bg-[#2F7D5B]/10 text-[#2F7D5B] dark:text-[#5FBF8F] mx-auto flex items-center justify-center">
-              ✓
+            <div className="w-10 h-10 rounded-xl bg-primary-soft text-primary mx-auto flex items-center justify-center">
+              <Check className="w-5 h-5" />
             </div>
-            <h3 className="font-heading text-lg">Thank you for letting us know</h3>
-            <p className="text-sm text-[#55665F] dark:text-[#A6B8B0]">
+            <h3 className="text-[20px] font-semibold text-ink">Thank you for letting us know</h3>
+            <p className="text-sm text-muted">
               We have paused interactions with {reportModalUser.name} while an administrator reviews your report.
             </p>
           </div>
         ) : showDistressResources ? (
           <div className="py-4 space-y-4">
-            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[#2D6B8F]/10 text-[#2D6B8F] dark:text-[#7FB6D6] text-sm">
-              <HeartHandshake className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 p-4 rounded-xl bg-surface border border-border text-sm">
+              <HeartHandshake className="w-5 h-5 text-primary shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium">Need immediate emotional or mental health support?</p>
-                <p className="text-xs mt-1 text-[#55665F] dark:text-[#A6B8B0]">
-                  Career shifts can bring intense stress. Professional confidential listeners are available 24/7.
+                <p className="font-semibold text-ink">Need immediate emotional or mental health support?</p>
+                <p className="text-sm mt-1 text-muted">
+                  Career shifts can bring stress. Professional confidential listeners are available 24/7.
                 </p>
               </div>
             </div>
 
             <div className="space-y-2 text-sm">
-              <div className="p-3 border border-[#D3DDD8] dark:border-[#2A403C] rounded-xl">
-                <p className="font-medium">India Tele-MANAS</p>
-                <p className="text-xs text-[#55665F] dark:text-[#A6B8B0]">Toll-Free 24x7: 14416 or 1800-891-4416</p>
+              <div className="p-3 border border-border rounded-xl bg-surface">
+                <p className="font-medium text-ink">India Tele-MANAS</p>
+                <p className="text-muted">Toll-Free 24x7: 14416 or 1800-891-4416</p>
               </div>
-              <div className="p-3 border border-[#D3DDD8] dark:border-[#2A403C] rounded-xl">
-                <p className="font-medium">UK Samaritans</p>
-                <p className="text-xs text-[#55665F] dark:text-[#A6B8B0]">Call 116 123 (Free, 24/7)</p>
+              <div className="p-3 border border-border rounded-xl bg-surface">
+                <p className="font-medium text-ink">UK Samaritans</p>
+                <p className="text-muted">Call 116 123 (Free, 24/7)</p>
               </div>
-              <div className="p-3 border border-[#D3DDD8] dark:border-[#2A403C] rounded-xl">
-                <p className="font-medium">US & International Crisis Lifeline</p>
-                <p className="text-xs text-[#55665F] dark:text-[#A6B8B0]">Call or text 988 (English & Spanish)</p>
+              <div className="p-3 border border-border rounded-xl bg-surface">
+                <p className="font-medium text-ink">US &amp; International Crisis Lifeline</p>
+                <p className="text-muted">Call or text 988 (English &amp; Spanish)</p>
               </div>
             </div>
 
             <button
               onClick={() => setShowDistressResources(false)}
-              className="w-full py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-sm font-medium hover:bg-[#F1F5F2] dark:hover:bg-[#122523]"
+              className="w-full py-2.5 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink"
             >
               Back to report
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="py-4 space-y-4 text-sm">
-            <p className="text-[#55665F] dark:text-[#A6B8B0]">
-              Reporting <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">{reportModalUser.name}</span>. This person will be paused from pod sessions until reviewed.
+            <p className="text-muted">
+              Reporting <span className="font-medium text-ink">{reportModalUser.name}</span>. This person will be paused until reviewed.
             </p>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[#55665F] dark:text-[#A6B8B0]">Reason for report</label>
+              <label className="text-sm font-medium text-muted">Reason for report</label>
               <select
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#FFFFFF] dark:bg-[#0E1E1D] text-[#13231F] dark:text-[#E6EEEA]"
+                className="w-full px-3 py-2.5 rounded-xl border border-border bg-bg text-ink"
               >
                 <option value="Unprofessional behaviour">Unprofessional behaviour</option>
                 <option value="Offensive or harmful language">Offensive or harmful language</option>
@@ -110,13 +110,13 @@ export const ReportModal: React.FC = () => {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[#55665F] dark:text-[#A6B8B0]">Details (optional)</label>
+              <label className="text-sm font-medium text-muted">Details (optional)</label>
               <textarea
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 rows={3}
                 placeholder="What happened? Please share context to help our moderation team."
-                className="w-full px-3 py-2 rounded-[10px] border border-[#D3DDD8] dark:border-[#2A403C] bg-[#FFFFFF] dark:bg-[#0E1E1D] text-[#13231F] dark:text-[#E6EEEA] placeholder:text-[#55665F]/60 resize-none text-sm"
+                className="w-full px-3 py-2 rounded-xl border border-border bg-bg text-ink placeholder:text-muted/60 resize-none text-sm"
               />
             </div>
 
@@ -124,9 +124,9 @@ export const ReportModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowDistressResources(true)}
-                className="text-xs text-[#2D6B8F] dark:text-[#7FB6D6] hover:underline flex items-center gap-1"
+                className="text-sm text-primary hover:underline flex items-center gap-1"
               >
-                <AlertCircle className="w-3.5 h-3.5" />
+                <AlertCircle className="w-4 h-4" />
                 Mental health resources
               </button>
 
@@ -134,13 +134,13 @@ export const ReportModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setReportModalUser(null)}
-                  className="px-4 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium hover:bg-[#F1F5F2] dark:hover:bg-[#122523]"
+                  className="px-4 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-full bg-[#A8432C] hover:bg-[#8e3825] text-white text-xs font-medium"
+                  className="px-4 py-2 rounded-xl bg-danger text-white text-sm font-medium"
                 >
                   Submit report
                 </button>

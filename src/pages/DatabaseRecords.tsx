@@ -10,8 +10,6 @@ import {
   Code,
   Search,
   CheckCircle2,
-  Clock,
-  User,
   Eye,
   X,
 } from 'lucide-react';
@@ -22,6 +20,7 @@ export interface DbUserRecord {
   email: string;
   role: string;
   city: string;
+  otp_skipped?: boolean;
   created_at: string;
   last_login_at: string;
   login_count: number;
@@ -49,14 +48,14 @@ export interface DbActivityLog {
   details: string;
 }
 
-const SQL_SCHEMA_TEXT = `-- People Like Me Production Database Schema (PostgreSQL / Relational)
+const SQL_SCHEMA_TEXT = `-- People Like Me Production Database Schema (PostgreSQL / Supabase)
 
 CREATE TABLE users (
   user_id VARCHAR(64) PRIMARY KEY,
   full_name VARCHAR(120) NOT NULL,
   email VARCHAR(160) UNIQUE NOT NULL,
-  password_hash VARCHAR(255),
-  role VARCHAR(32) NOT NULL DEFAULT 'switcher', -- 'switcher' | 'guide' | 'admin'
+  otp_skipped BOOLEAN DEFAULT FALSE,
+  role VARCHAR(32) NOT NULL DEFAULT 'switcher',
   city VARCHAR(80) DEFAULT 'Bengaluru',
   onboarding_completed BOOLEAN DEFAULT FALSE,
   login_count INTEGER DEFAULT 1,
@@ -77,26 +76,15 @@ CREATE TABLE move_profiles (
   confirmed_at TIMESTAMP WITH TIME ZONE
 );
 
-CREATE TABLE guide_connections (
-  connection_id VARCHAR(64) PRIMARY KEY,
-  switcher_id VARCHAR(64) REFERENCES users(user_id),
+CREATE TABLE plan_baselines (
+  plan_id VARCHAR(64) PRIMARY KEY,
+  switcher_id VARCHAR(64) REFERENCES users(user_id) ON DELETE CASCADE,
   guide_id VARCHAR(64) NOT NULL,
-  guide_name VARCHAR(120) NOT NULL,
-  pod_id VARCHAR(64),
-  current_week INTEGER DEFAULT 1,
-  status VARCHAR(32) DEFAULT 'accepted',
-  connected_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE TABLE user_activity_logs (
-  log_id VARCHAR(64) PRIMARY KEY,
-  user_id VARCHAR(64) REFERENCES users(user_id),
-  full_name VARCHAR(120) NOT NULL,
-  email VARCHAR(160) NOT NULL,
-  role VARCHAR(32) NOT NULL,
-  action VARCHAR(120) NOT NULL,
-  details TEXT,
-  timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  milestone_target_weeks INTEGER[] NOT NULL,
+  planned_goals_per_week JSONB NOT NULL,
+  finalised_in_week INTEGER DEFAULT 1,
+  updated_in_week INTEGER,
+  finalised_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );`;
 
 export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
@@ -113,7 +101,6 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const fetchDatabaseRecords = async () => {
     setLoading(true);
     try {
-      // 1. Read local records first
       const localUsersRaw = localStorage.getItem('plm_database_records_v1');
       const localLogsRaw = localStorage.getItem('plm_activity_logs_v1');
       const localUsersMap: Record<string, DbUserRecord> = localUsersRaw
@@ -121,7 +108,6 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
         : {};
       const localLogs: DbActivityLog[] = localLogsRaw ? JSON.parse(localLogsRaw) : [];
 
-      // 2. Fetch server-side records (captures users across all devices/browsers)
       const res = await fetch('/api/db/records');
       if (res.ok) {
         const data = await res.json();
@@ -139,7 +125,11 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
             new Date(localU.last_login_at).getTime() >=
               new Date(existing.last_login_at).getTime()
           ) {
-            mergedMap.set(emailKey, localU);
+            mergedMap.set(emailKey, {
+              ...existing,
+              ...localU,
+              otp_skipped: Boolean(localU.otp_skipped || existing?.otp_skipped || localU.raw_state?.otp_skipped),
+            });
           }
         }
 
@@ -184,29 +174,32 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
   useEffect(() => {
     fetchDatabaseRecords();
     const interval = setInterval(fetchDatabaseRecords, 8000);
-    if (!embedded && currentUser?.role !== 'admin') {
+    return () => clearInterval(interval);
+  }, []);
+
+  if (!embedded && currentUser?.role !== 'admin') {
     return (
       <div className="max-w-md mx-auto py-16 px-4 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-[#A8432C]/15 text-[#A8432C] dark:text-[#E58C73] mx-auto flex items-center justify-center">
+        <div className="w-12 h-12 rounded-xl bg-surface border border-border text-danger mx-auto flex items-center justify-center">
           <Database className="w-6 h-6" />
         </div>
-        <h1 className="font-heading text-2xl text-[#13231F] dark:text-[#E6EEEA]">
+        <h1 className="text-[28px] font-semibold text-ink">
           Admin Access Only
         </h1>
-        <p className="text-xs sm:text-sm text-[#55665F] dark:text-[#A6B8B0]">
-          The User Login & Activity Database is restricted to administrators. Please sign in with the Admin account to view user records.
+        <p className="text-sm text-muted">
+          The User Login &amp; Activity Database is restricted to administrators.
         </p>
         <div className="flex items-center justify-center gap-3 pt-2">
           <button
             type="button"
             onClick={() => navigate('/signup?mode=signin')}
-            className="px-5 py-2.5 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-semibold cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-medium cursor-pointer"
           >
             Sign In as Admin
           </button>
           <Link
             to="/home"
-            className="px-5 py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium"
+            className="px-5 py-2.5 rounded-xl border border-border bg-bg text-sm font-medium text-ink"
           >
             Back to Home
           </Link>
@@ -214,50 +207,17 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
       </div>
     );
   }
-
-  return () => clearInterval(interval);
-  }, []);
 
   const filteredUsers = users.filter((u) => {
     const q = searchQuery.toLowerCase();
-    if (!embedded && currentUser?.role !== 'admin') {
     return (
-      <div className="max-w-md mx-auto py-16 px-4 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-[#A8432C]/15 text-[#A8432C] dark:text-[#E58C73] mx-auto flex items-center justify-center">
-          <Database className="w-6 h-6" />
-        </div>
-        <h1 className="font-heading text-2xl text-[#13231F] dark:text-[#E6EEEA]">
-          Admin Access Only
-        </h1>
-        <p className="text-xs sm:text-sm text-[#55665F] dark:text-[#A6B8B0]">
-          The User Login & Activity Database is restricted to administrators. Please sign in with the Admin account to view user records.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() => navigate('/signup?mode=signin')}
-            className="px-5 py-2.5 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-semibold cursor-pointer"
-          >
-            Sign In as Admin
-          </button>
-          <Link
-            to="/home"
-            className="px-5 py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium"
-          >
-            Back to Home
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  return (
       u.full_name.toLowerCase().includes(q) ||
       u.email.toLowerCase().includes(q) ||
       u.role.toLowerCase().includes(q) ||
       (u.from_role || '').toLowerCase().includes(q) ||
       (u.to_role || '').toLowerCase().includes(q) ||
-      (u.latest_action || '').toLowerCase().includes(q)
+      (u.latest_action || '').toLowerCase().includes(q) ||
+      (q === 'otp' && (u.otp_skipped || u.raw_state?.otp_skipped))
     );
   });
 
@@ -289,6 +249,7 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
       'full_name',
       'email',
       'role',
+      'otp_skipped',
       'city',
       'login_count',
       'last_login_at',
@@ -305,6 +266,7 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
         `"${(u.full_name || '').replace(/"/g, '""')}"`,
         u.email,
         u.role,
+        Boolean(u.otp_skipped || u.raw_state?.otp_skipped),
         `"${(u.city || '').replace(/"/g, '""')}"`,
         u.login_count,
         u.last_login_at,
@@ -328,51 +290,19 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
     URL.revokeObjectURL(url);
   };
 
-  if (!embedded && currentUser?.role !== 'admin') {
-    return (
-      <div className="max-w-md mx-auto py-16 px-4 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-[#A8432C]/15 text-[#A8432C] dark:text-[#E58C73] mx-auto flex items-center justify-center">
-          <Database className="w-6 h-6" />
-        </div>
-        <h1 className="font-heading text-2xl text-[#13231F] dark:text-[#E6EEEA]">
-          Admin Access Only
-        </h1>
-        <p className="text-xs sm:text-sm text-[#55665F] dark:text-[#A6B8B0]">
-          The User Login & Activity Database is restricted to administrators. Please sign in with the Admin account to view user records.
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() => navigate('/signup?mode=signin')}
-            className="px-5 py-2.5 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-semibold cursor-pointer"
-          >
-            Sign In as Admin
-          </button>
-          <Link
-            to="/home"
-            className="px-5 py-2.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] text-xs font-medium"
-          >
-            Back to Home
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={embedded ? 'space-y-6' : 'max-w-6xl mx-auto space-y-6 py-4'}>
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#D3DDD8] dark:border-[#2A403C]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#2F7D5B] dark:text-[#5FBF8F]">
+          <div className="inline-flex items-center gap-1.5 text-sm font-medium text-primary">
             <Database className="w-4 h-4" />
-            <span>Live Production User Database • Auto-Sync Active</span>
+            <span>Live User Database · Auto-Sync Active</span>
           </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-normal text-[#13231F] dark:text-[#E6EEEA] mt-1">
-            User Login & Activity Database Records
-          </h1>
-          <p className="text-xs sm:text-sm text-[#55665F] dark:text-[#A6B8B0] mt-0.5">
-            Real-time database records of every user who signed up or logged in, their career transition profile, and chronological actions.
+          <h2 className="text-[20px] font-semibold text-ink mt-1">
+            User Login &amp; Activity Records (Including OTP Status)
+          </h2>
+          <p className="text-sm text-muted mt-0.5">
+            Accounts created via Email OTP or Demo Skip (`otp_skipped = true`), transition profiles, and actions.
           </p>
         </div>
 
@@ -380,282 +310,234 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
           <button
             type="button"
             onClick={fetchDatabaseRecords}
-            className="px-3.5 py-2 rounded-full bg-[#102A2E] dark:bg-[#F2B134] text-white dark:text-[#102A2E] text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-primary text-white text-sm font-medium flex items-center gap-1.5 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh DB ({lastSynced})</span>
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh ({lastSynced})</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-3.5 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] bg-[#FFFFFF] dark:bg-[#0E1E1D] hover:bg-[#F1F5F2] dark:hover:bg-[#122523] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink flex items-center gap-1.5 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <Download className="w-4 h-4" />
+            <span>CSV</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportJson}
-            className="px-3.5 py-2 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] bg-[#FFFFFF] dark:bg-[#0E1E1D] hover:bg-[#F1F5F2] dark:hover:bg-[#122523] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink flex items-center gap-1.5 cursor-pointer"
           >
-            <Code className="w-3.5 h-3.5" />
-            <span>Export JSON</span>
+            <Code className="w-4 h-4" />
+            <span>JSON</span>
           </button>
         </div>
       </div>
 
-      {/* KPI Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-4">
-          <span className="text-[11px] font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0]">
-            Total Users in DB
-          </span>
-          <p className="text-2xl font-heading font-semibold text-[#13231F] dark:text-[#E6EEEA] mt-1">
-            {users.length}
-          </p>
-          <span className="text-[11px] text-[#2F7D5B] dark:text-[#5FBF8F]">
-            Table: public.users
-          </span>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+        <div className="bg-surface border border-border rounded-xl p-4">
+          <span className="text-muted font-medium block">Total Users</span>
+          <p className="text-[28px] font-semibold text-ink mt-1">{users.length}</p>
         </div>
 
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-4">
-          <span className="text-[11px] font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0]">
-            Total Login Events
-          </span>
-          <p className="text-2xl font-heading font-semibold text-[#13231F] dark:text-[#E6EEEA] mt-1">
-            {users.reduce((acc, u) => acc + (u.login_count || 1), 0)}
+        <div className="bg-surface border border-border rounded-xl p-4">
+          <span className="text-muted font-medium block">OTP Skipped (Demo)</span>
+          <p className="text-[28px] font-semibold text-ink mt-1">
+            {users.filter((u) => u.otp_skipped || u.raw_state?.otp_skipped).length}
           </p>
-          <span className="text-[11px] text-[#55665F] dark:text-[#A6B8B0]">
-            Authenticated sessions
-          </span>
         </div>
 
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-4">
-          <span className="text-[11px] font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0]">
-            Guide Connections
-          </span>
-          <p className="text-2xl font-heading font-semibold text-[#13231F] dark:text-[#E6EEEA] mt-1">
+        <div className="bg-surface border border-border rounded-xl p-4">
+          <span className="text-muted font-medium block">Guide Connections</span>
+          <p className="text-[28px] font-semibold text-ink mt-1">
             {users.filter((u) => u.matched_guide && u.matched_guide !== 'Not connected yet').length}
           </p>
-          <span className="text-[11px] text-[#2D6B8F] dark:text-[#7FB6D6]">
-            Table: guide_connections
-          </span>
         </div>
 
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-4">
-          <span className="text-[11px] font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0]">
-            Logged Actions
-          </span>
-          <p className="text-2xl font-heading font-semibold text-[#13231F] dark:text-[#E6EEEA] mt-1">
-            {logs.length}
-          </p>
-          <span className="text-[11px] text-[#8A5A00] dark:text-[#F2B134]">
-            Table: user_activity_logs
-          </span>
+        <div className="bg-surface border border-border rounded-xl p-4">
+          <span className="text-muted font-medium block">Logged Actions</span>
+          <p className="text-[28px] font-semibold text-ink mt-1">{logs.length}</p>
         </div>
       </div>
 
-      {/* Tabs & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 bg-[#FFFFFF] dark:bg-[#0E1E1D] p-1 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] w-fit">
+        <div className="flex items-center gap-1 bg-surface p-1 rounded-xl border border-border w-fit">
           <button
             type="button"
             onClick={() => setActiveTab('users')}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-4 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'users'
-                ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E]'
-                : 'text-[#55665F] dark:text-[#A6B8B0]'
+                ? 'bg-primary-soft text-primary font-semibold'
+                : 'text-muted hover:text-ink'
             }`}
           >
-            <Table className="w-3.5 h-3.5" />
+            <Table className="w-4 h-4" />
             <span>users ({users.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('logs')}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-4 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'logs'
-                ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E]'
-                : 'text-[#55665F] dark:text-[#A6B8B0]'
+                ? 'bg-primary-soft text-primary font-semibold'
+                : 'text-muted hover:text-ink'
             }`}
           >
-            <Activity className="w-3.5 h-3.5" />
-            <span>user_activity_logs ({logs.length})</span>
+            <Activity className="w-4 h-4" />
+            <span>activity_logs ({logs.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('schema')}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-4 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'schema'
-                ? 'bg-[#102A2E] text-white dark:bg-[#F2B134] dark:text-[#102A2E]'
-                : 'text-[#55665F] dark:text-[#A6B8B0]'
+                ? 'bg-primary-soft text-primary font-semibold'
+                : 'text-muted hover:text-ink'
             }`}
           >
-            <Code className="w-3.5 h-3.5" />
-            <span>DB Schema (SQL)</span>
+            <Code className="w-4 h-4" />
+            <span>SQL Schema</span>
           </button>
         </div>
 
         {activeTab === 'users' && (
           <div className="relative w-full sm:w-72">
-            <Search className="w-3.5 h-3.5 text-[#55665F] dark:text-[#A6B8B0] absolute left-3.5 top-2.5" />
+            <Search className="w-4 h-4 text-muted absolute left-3.5 top-2.5" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search name, email, role, action..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] bg-[#FFFFFF] dark:bg-[#0E1E1D] text-xs text-[#13231F] dark:text-[#E6EEEA]"
+              placeholder="Search name, email, role..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
             />
           </div>
         )}
       </div>
 
-      {/* Tab 1: Users Table */}
       {activeTab === 'users' && (
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl overflow-hidden shadow-xs">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-[#F1F5F2] dark:bg-[#122523] border-b border-[#D3DDD8] dark:border-[#2A403C] text-[11px] font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0]">
-                  <th className="py-3 px-4">User / Email</th>
-                  <th className="py-3 px-3">Role</th>
-                  <th className="py-3 px-3">Last Login & Count</th>
-                  <th className="py-3 px-3">Career Move Profile</th>
-                  <th className="py-3 px-3">Matched Guide</th>
-                  <th className="py-3 px-3">What They Did (Latest Action)</th>
-                  <th className="py-3 px-3 text-right">Record</th>
+                <tr className="bg-bg border-b border-border text-muted">
+                  <th className="py-3 px-4 font-medium">User / Email</th>
+                  <th className="py-3 px-3 font-medium">Role &amp; Auth</th>
+                  <th className="py-3 px-3 font-medium">Last Login</th>
+                  <th className="py-3 px-3 font-medium">Career Move</th>
+                  <th className="py-3 px-3 font-medium">Matched Guide</th>
+                  <th className="py-3 px-3 font-medium">Latest Action</th>
+                  <th className="py-3 px-3 font-medium text-right">Inspect</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#D3DDD8]/60 dark:divide-[#2A403C]">
-                {filteredUsers.map((u) => (
-                  <tr
-                    key={u.email}
-                    className="hover:bg-[#F1F5F2]/50 dark:hover:bg-[#122523]/50 transition-colors"
-                  >
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-                        {u.full_name}
-                      </div>
-                      <div className="text-[11px] text-[#55665F] dark:text-[#A6B8B0] font-mono">
-                        {u.email}
-                      </div>
-                      <div className="text-[10px] text-[#55665F] dark:text-[#A6B8B0]">
-                        ID: {u.user_id} • {u.city}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-3">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
-                          u.role === 'guide'
-                            ? 'bg-[#2F7D5B]/15 text-[#2F7D5B] dark:text-[#5FBF8F]'
-                            : u.role === 'admin'
-                            ? 'bg-[#A8432C]/15 text-[#A8432C] dark:text-[#E58C73]'
-                            : 'bg-[#2D6B8F]/15 text-[#2D6B8F] dark:text-[#7FB6D6]'
-                        }`}
-                      >
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-3 whitespace-nowrap">
-                      <div className="font-medium text-[#13231F] dark:text-[#E6EEEA]">
-                        {new Date(u.last_login_at).toLocaleString()}
-                      </div>
-                      <div className="text-[11px] text-[#55665F] dark:text-[#A6B8B0]">
-                        Logins: <strong>{u.login_count || 1}</strong>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-3">
-                      {u.from_role || u.to_role ? (
-                        <div>
-                          <span className="font-medium text-[#13231F] dark:text-[#E6EEEA]">
-                            {u.from_role || 'Current Role'} → {u.to_role || 'Target Role'}
+              <tbody className="divide-y divide-border">
+                {filteredUsers.map((u) => {
+                  const isOtpSkipped = Boolean(
+                    u.otp_skipped ||
+                      u.raw_state?.otp_skipped ||
+                      (u.latest_action || '').toLowerCase().includes('skip otp')
+                  );
+                  return (
+                    <tr key={u.email} className="hover:bg-bg/60 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-ink">{u.full_name}</div>
+                        <div className="text-sm text-muted font-mono">{u.email}</div>
+                      </td>
+                      <td className="py-3.5 px-3 space-y-1">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-sm font-medium bg-bg border border-border text-ink capitalize">
+                          {u.role}
+                        </span>
+                        {isOtpSkipped && (
+                          <span
+                            data-testid={`admin-otp-skipped-${u.email}`}
+                            className="block w-fit px-2.5 py-0.5 rounded-full text-sm font-medium bg-bg border border-warning/40 text-warning"
+                          >
+                            OTP skipped
                           </span>
-                          <div className="text-[11px] text-[#55665F] dark:text-[#A6B8B0]">
-                            {u.from_field || 'General'} • {u.years_experience ?? 3} yrs exp
+                        )}
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap text-muted">
+                        <div>{new Date(u.last_login_at).toLocaleString()}</div>
+                        <div>Logins: {u.login_count || 1}</div>
+                      </td>
+                      <td className="py-3.5 px-3">
+                        {u.from_role || u.to_role ? (
+                          <div>
+                            <span className="font-medium text-ink">
+                              {u.from_role || 'Current'} → {u.to_role || 'Target'}
+                            </span>
+                            <div className="text-muted">
+                              {u.from_field || 'General'} · {u.years_experience ?? 3} yrs
+                            </div>
                           </div>
+                        ) : (
+                          <span className="text-muted italic">Onboarding</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-3">
+                        {u.matched_guide && u.matched_guide !== 'Not connected yet' ? (
+                          <span className="inline-flex items-center gap-1 text-success font-medium">
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>{u.matched_guide}</span>
+                          </span>
+                        ) : (
+                          <span className="text-muted">Not connected</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-3 max-w-xs">
+                        <div className="font-medium text-ink truncate">
+                          {u.latest_action || 'Signed In'}
                         </div>
-                      ) : (
-                        <span className="text-[#55665F] dark:text-[#A6B8B0] italic">
-                          Onboarding in progress
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-3">
-                      {u.matched_guide && u.matched_guide !== 'Not connected yet' ? (
-                        <span className="inline-flex items-center gap-1 text-[#2F7D5B] dark:text-[#5FBF8F] font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{u.matched_guide}</span>
-                        </span>
-                      ) : (
-                        <span className="text-[#55665F] dark:text-[#A6B8B0]">
-                          Not connected yet
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-3 max-w-xs">
-                      <div className="font-medium text-[#13231F] dark:text-[#E6EEEA] truncate">
-                        {u.latest_action || 'Signed In'}
-                      </div>
-                      <div className="text-[11px] text-[#55665F] dark:text-[#A6B8B0]">
-                        {u.actions_history?.length || 1} recorded events
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRecord(u)}
-                        className="px-2.5 py-1 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] hover:bg-[#F1F5F2] dark:hover:bg-[#122523] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Eye className="w-3 h-3" />
-                        <span>Inspect Row</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-3.5 px-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRecord(u)}
+                          className="px-3 py-1 rounded-xl border border-border bg-bg hover:bg-surface text-sm font-medium text-ink inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Eye className="w-4 h-4" />
+                          <span>Inspect</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {/* Tab 2: Activity Logs */}
       {activeTab === 'logs' && (
-        <div className="bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl overflow-hidden shadow-xs">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-[#F1F5F2] dark:bg-[#122523] border-b border-[#D3DDD8] dark:border-[#2A403C] text-[11px] font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0]">
-                  <th className="py-3 px-4">Timestamp</th>
-                  <th className="py-3 px-3">User</th>
-                  <th className="py-3 px-3">Email</th>
-                  <th className="py-3 px-3">Event / Action</th>
-                  <th className="py-3 px-4">Details</th>
+                <tr className="bg-bg border-b border-border text-muted">
+                  <th className="py-3 px-4 font-medium">Timestamp</th>
+                  <th className="py-3 px-3 font-medium">User</th>
+                  <th className="py-3 px-3 font-medium">Email</th>
+                  <th className="py-3 px-3 font-medium">Event</th>
+                  <th className="py-3 px-4 font-medium">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#D3DDD8]/60 dark:divide-[#2A403C]">
+              <tbody className="divide-y divide-border">
                 {logs.map((log) => (
-                  <tr key={log.log_id} className="hover:bg-[#F1F5F2]/50 dark:hover:bg-[#122523]/50">
-                    <td className="py-3 px-4 font-mono text-[11px] text-[#55665F] dark:text-[#A6B8B0] whitespace-nowrap">
+                  <tr key={log.log_id} className="hover:bg-bg/60">
+                    <td className="py-3 px-4 font-mono text-muted whitespace-nowrap">
                       {new Date(log.timestamp).toLocaleString()}
                     </td>
-                    <td className="py-3 px-3 font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-                      {log.full_name}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-[11px] text-[#55665F] dark:text-[#A6B8B0]">
-                      {log.email}
-                    </td>
+                    <td className="py-3 px-3 font-semibold text-ink">{log.full_name}</td>
+                    <td className="py-3 px-3 font-mono text-muted">{log.email}</td>
                     <td className="py-3 px-3">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#F2B134]/20 text-[#8A5A00] dark:text-[#F2B134] font-semibold text-[11px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-primary-soft text-primary font-medium text-sm">
                         {log.action}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-[#13231F] dark:text-[#E6EEEA]">
-                      {log.details}
-                    </td>
+                    <td className="py-3 px-4 text-ink">{log.details}</td>
                   </tr>
                 ))}
               </tbody>
@@ -664,62 +546,58 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
         </div>
       )}
 
-      {/* Tab 3: Database Schema */}
       {activeTab === 'schema' && (
-        <div className="bg-[#0B1D20] text-[#E6EEEA] border border-[#2A403C] rounded-2xl p-6 space-y-3 shadow-xs">
+        <div className="bg-surface text-ink border border-border rounded-xl p-6 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#F2B134] uppercase tracking-wider">
+            <span className="text-sm font-semibold text-primary">
               Relational Schema Definition (schema.sql)
             </span>
-            <span className="text-[11px] text-[#A6B8B0] font-mono">
-              PostgreSQL 16 / JSONB Compatible
+            <span className="text-sm text-muted font-mono">
+              PostgreSQL 16 / Supabase RLS
             </span>
           </div>
-          <pre className="text-xs font-mono leading-relaxed overflow-x-auto text-[#5FBF8F] bg-[#102A2E] p-4 rounded-xl border border-[#2A403C]">
+          <pre className="text-sm font-mono leading-relaxed overflow-x-auto text-ink bg-bg p-4 rounded-xl border border-border">
             {SQL_SCHEMA_TEXT}
           </pre>
         </div>
       )}
 
-      {/* Modal to inspect a single user's complete database row + activity timeline */}
       {selectedRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="w-full max-w-2xl bg-[#FFFFFF] dark:bg-[#0E1E1D] border border-[#D3DDD8] dark:border-[#2A403C] rounded-2xl p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#D3DDD8] dark:border-[#2A403C]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40">
+          <div className="w-full max-w-2xl bg-bg border border-border rounded-xl p-6 space-y-4 shadow-sm max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#2F7D5B] dark:text-[#5FBF8F]">
-                  Database Record Inspector • public.users
+                <span className="text-sm font-medium text-primary block">
+                  Database Record Inspector · public.users
                 </span>
-                <h3 className="font-heading text-xl text-[#13231F] dark:text-[#E6EEEA]">
+                <h3 className="text-[20px] font-semibold text-ink">
                   {selectedRecord.full_name} ({selectedRecord.email})
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedRecord(null)}
-                className="p-1.5 rounded-full border border-[#D3DDD8] dark:border-[#2A403C] cursor-pointer"
+                className="p-1.5 rounded-lg border border-border text-muted hover:text-ink cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0]">
+              <h4 className="text-sm font-semibold text-muted">
                 User Action History ({selectedRecord.actions_history?.length || 0} events)
               </h4>
               <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {(selectedRecord.actions_history || []).map((act, idx) => (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-xl bg-[#F1F5F2] dark:bg-[#122523] border border-[#D3DDD8]/60 dark:border-[#2A403C] flex items-start justify-between gap-2 text-xs"
+                    className="p-3 rounded-xl bg-surface border border-border flex items-start justify-between gap-2 text-sm"
                   >
                     <div>
-                      <span className="font-semibold text-[#13231F] dark:text-[#E6EEEA]">
-                        {act.action}:
-                      </span>{' '}
-                      <span className="text-[#55665F] dark:text-[#A6B8B0]">{act.details}</span>
+                      <span className="font-semibold text-ink">{act.action}:</span>{' '}
+                      <span className="text-muted">{act.details}</span>
                     </div>
-                    <span className="text-[10px] font-mono text-[#55665F] dark:text-[#A6B8B0] shrink-0">
+                    <span className="text-sm font-mono text-muted shrink-0">
                       {new Date(act.timestamp).toLocaleTimeString()}
                     </span>
                   </div>
@@ -728,10 +606,10 @@ export const DatabaseRecords: React.FC<{ embedded?: boolean }> = ({ embedded = f
             </div>
 
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase text-[#55665F] dark:text-[#A6B8B0]">
+              <h4 className="text-sm font-semibold text-muted">
                 Raw Database Row (JSONB)
               </h4>
-              <pre className="text-[11px] font-mono bg-[#0B1D20] text-[#5FBF8F] p-4 rounded-xl overflow-x-auto max-h-72">
+              <pre className="text-sm font-mono bg-surface text-ink p-4 rounded-xl border border-border overflow-x-auto max-h-72">
                 {JSON.stringify(selectedRecord, null, 2)}
               </pre>
             </div>

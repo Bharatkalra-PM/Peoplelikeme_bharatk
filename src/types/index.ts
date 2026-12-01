@@ -4,7 +4,7 @@ export type ObjectiveType = 'switch_role' | 'restart_break' | 'become_guide';
 
 export type GenderOption = 'No preference' | 'Female' | 'Male' | 'Non-binary';
 
-export type ApplicationStatus = 'under_review' | 'approved' | 'needs_more' | 'rejected';
+export type ApplicationStatus = 'under_review' | 'approved' | 'needs_more' | 'rejected' | 'needs_more_info';
 
 export interface Profile {
   id: string;
@@ -23,6 +23,7 @@ export interface Profile {
   verified?: boolean;
   gender?: 'Female' | 'Male' | 'Non-binary';
   is_sample?: boolean;
+  otp_skipped?: boolean;
   objective?: ObjectiveType;
   onboarding_completed?: boolean;
   rating_avg?: number;
@@ -66,6 +67,9 @@ export interface MoveProfile {
   confirmed_at: string | null;
   preferred_guide_gender?: GenderOption;
   already_done?: string[];
+  city?: string;
+  industry?: string;
+  tried_so_far?: string;
 }
 
 export type GuideRequestStatus = 'pending' | 'accepted' | 'declined' | 'expired';
@@ -77,7 +81,7 @@ export interface GuideRequest {
   note: string;
   status: GuideRequestStatus;
   sent_at: string;
-  respond_by: string; // 48 hours from sent_at
+  respond_by: string;
   match_reason: string;
 }
 
@@ -106,7 +110,7 @@ export interface PodMember {
   profile: Pick<
     Profile,
     'id' | 'first_name' | 'last_initial' | 'city' | 'avatar_color' | 'share_contact_with_pod' | 'is_sample'
-  > & { email?: string };
+  > & { email?: string; full_name?: string };
   move_line: string;
   last_posted_at?: string;
 }
@@ -119,18 +123,37 @@ export interface Rhythm {
   guide_id: string | null;
   pod_id: string | null;
   start_date: string;
-  week: number; // 1 to 8
+  week: number; // 1 to 4
   status: RhythmStatus;
   experiment_group?: 'standard' | 'guide_only';
   guide_slot?: string;
 }
 
+export interface StatusHistoryEntry {
+  status: string;
+  changed_at: string;
+  note?: string;
+}
+
 export interface Milestone {
   id: string;
-  week: number; // 1 to 8
+  week: number; // 1 to 4
   title: string;
   description?: string;
   completed?: boolean;
+  completed_week?: number;
+  guide_note?: string;
+  status_history?: StatusHistoryEntry[];
+}
+
+export interface PlanBaseline {
+  finalised_at: string;
+  finalised_in_week: number;
+  updated_in_week?: number;
+  /** Target week (1..4) for each baseline milestone */
+  milestone_target_weeks: number[];
+  /** Planned goals count for each week 1..4 */
+  planned_goals_per_week: Record<number, number>;
 }
 
 export interface SprintPlan {
@@ -140,6 +163,7 @@ export interface SprintPlan {
   status: 'draft' | 'finalised';
   milestones: Milestone[];
   suggested_goals: Record<number, string[]>;
+  baseline?: PlanBaseline;
   updated_at: string;
 }
 
@@ -148,34 +172,39 @@ export interface ConversationRating {
   session_id: string;
   switcher_id: string;
   guide_id: string;
-  helpful_score: number; // 1 to 5
-  move_match_score: number; // 1 to 5
+  helpful_score: number;
+  move_match_score: number;
+  comment?: string;
   created_at: string;
 }
 
 export interface CareerGuideApplication {
   id: string;
-  user_id: string;
+  user_id?: string;
   full_name: string;
   email: string;
-  work_email: string;
+  work_email?: string;
   work_email_verified: boolean;
   city: string;
   gender?: 'Female' | 'Male' | 'Non-binary';
   linkedin_url: string;
   linkedin_connected: boolean;
   cv_file_name: string;
-  cv_text: string;
+  cv_text?: string;
+  cv_text_summary?: string;
   from_role: string;
-  from_field: string;
+  from_field?: string;
+  industry?: string;
   to_role: string;
   years_in_earlier_role: number;
   years_in_current_role: number;
-  years_since_move: number;
+  years_since_move?: number;
   how_long_it_took: string;
-  what_would_do_differently: string;
-  story: string;
-  went_back: boolean;
+  what_would_do_differently?: string;
+  what_do_differently?: string;
+  story?: string;
+  story_in_words?: string;
+  went_back?: boolean;
   commitment_confirmed: boolean;
   checks: {
     linkedin_connected: boolean;
@@ -195,11 +224,12 @@ export interface Session {
   rhythm_id: string | null;
   pod_id: string | null;
   kind: SessionKind;
-  starts_at: string; // ISO string
-  duration_min: number; // 30 min for guide/pod_call, 15 min for checkin
+  starts_at: string;
+  duration_min: number;
   video_url: string;
   agenda: string | null;
   held: boolean | null;
+  week_number?: number;
   title: string;
   with_name?: string;
   rated?: boolean;
@@ -210,11 +240,14 @@ export type GoalStatus = 'not_yet' | 'partly' | 'done';
 export interface Goal {
   id: string;
   user_id: string;
-  week_start: string; // YYYY-MM-DD
+  week_start: string;
   week_number?: number;
   text: string;
+  description?: string;
   status: GoalStatus;
   suggested_by_guide?: boolean;
+  guide_note?: string;
+  status_history?: StatusHistoryEntry[];
   updated_at: string;
 }
 
@@ -265,4 +298,10 @@ export interface GuideCandidate {
   move_line: string;
   diff_notes?: string[];
   diffNotes?: string[];
+}
+
+export interface SeedGuide {
+  profile: Profile;
+  move_profile: MoveProfile;
+  active_switchers_count: number;
 }

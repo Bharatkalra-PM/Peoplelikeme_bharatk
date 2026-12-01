@@ -7,13 +7,12 @@ export const BrandMark: React.FC<{ className?: string; linkTo?: string }> = ({
 }) => {
   const content = (
     <div className={`inline-flex items-center gap-2 select-none group ${className}`}>
-      {/* Three marigold dots */}
       <span className="inline-flex items-center gap-1.5" aria-hidden="true">
-        <span className="w-2.5 h-2.5 rounded-full bg-[#F2B134] transition-transform group-hover:scale-110" />
-        <span className="w-2.5 h-2.5 rounded-full bg-[#F2B134] transition-transform group-hover:scale-110 delay-75" />
-        <span className="w-2.5 h-2.5 rounded-full bg-[#F2B134] transition-transform group-hover:scale-110 delay-150" />
+        <span className="w-2 h-2 rounded-full bg-primary transition-transform group-hover:scale-110" />
+        <span className="w-2 h-2 rounded-full bg-primary/70 transition-transform group-hover:scale-110 delay-75" />
+        <span className="w-2 h-2 rounded-full bg-primary/40 transition-transform group-hover:scale-110 delay-150" />
       </span>
-      <span className="text-xs font-semibold tracking-wider uppercase text-[#13231F] dark:text-[#E6EEEA]">
+      <span className="text-sm font-semibold tracking-wider uppercase text-ink">
         PEOPLE LIKE ME
       </span>
     </div>
