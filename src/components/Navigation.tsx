@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { BrandMark } from './BrandMark';
 import { InitialsAvatar } from './InitialsAvatar';
+import { GuideChatDrawer } from './GuideChatDrawer';
 import { isPodsEnabled } from '../lib/pilotConfig';
 import {
   Home,
@@ -164,6 +165,9 @@ export const Navigation: React.FC<{ children: React.ReactNode }> = ({ children }
           {children}
         </div>
       </main>
+
+      {/* Async Mentor / Career Changer Chat Drawer */}
+      <GuideChatDrawer />
 
       {/* Mobile Bottom Navigation Tabs */}
       <nav

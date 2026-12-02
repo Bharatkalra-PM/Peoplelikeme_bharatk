@@ -23,6 +23,8 @@ import {
   CheckSquare,
   ShieldCheck,
   Clock,
+  Edit3,
+  Check,
 } from 'lucide-react';
 
 export const MyPlan: React.FC = () => {
@@ -32,6 +34,7 @@ export const MyPlan: React.FC = () => {
     setMilestoneStatus,
     goals,
     updateGoalStatus,
+    replaceGoal,
     sessions,
     guidesList,
     updateRhythmSchedule,
@@ -46,6 +49,8 @@ export const MyPlan: React.FC = () => {
   const [selectedWeek, setSelectedWeek] = useState<number>(initialWeek);
   const [detailItem, setDetailItem] = useState<Layer3DetailItem | null>(null);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+  const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
+  const [editingGoalText, setEditingGoalText] = useState('');
   const [guideSlot, setGuideSlot] = useState(
     currentRhythm?.guide_slot || 'Wednesdays 6:30 PM'
   );
@@ -229,8 +234,8 @@ export const MyPlan: React.FC = () => {
                   Update statuses directly or tap any item for notes and history.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-bg border border-border text-[14px] text-ink self-start sm:self-auto">
-                <Calendar className="w-4 h-4 text-primary" />
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-soft border border-accent/25 text-[14px] text-accent font-medium self-start sm:self-auto">
+                <Calendar className="w-4 h-4 text-accent" />
                 <span>1:1 Call: {activeWeekData.callStatus}</span>
               </span>
             </div>
@@ -341,13 +346,13 @@ export const MyPlan: React.FC = () => {
             <div className="space-y-3 pt-2 border-t border-border">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
-                  <CheckSquare className="w-4 h-4 text-primary" />
+                  <CheckSquare className="w-4 h-4 text-accent" />
                   <h4 className="text-[16px] font-semibold text-ink">
                     Week {activeWeekData.week} Goals
                   </h4>
                 </div>
                 <span className="text-[14px] text-muted">
-                  Your weekly action steps
+                  Editable anytime — refine now or after your 1:1 call
                 </span>
               </div>
 
@@ -360,78 +365,135 @@ export const MyPlan: React.FC = () => {
                   {displayedGoals.map((goal) => {
                     const gStatus = resolveGoalStatus(goal);
                     const meta = getStatusMeta(gStatus);
+                    const isEditingThisGoal = editingGoalId === goal.id;
 
                     return (
                       <div
                         key={goal.id}
                         className="p-4 rounded-[12px] bg-bg border border-border hover:border-primary/60 transition-colors space-y-3"
                       >
-                        <button
-                          type="button"
-                          data-testid={`layer2-goal-item-${goal.id}`}
-                          onClick={() =>
-                            setDetailItem({
-                              id: goal.id,
-                              kind: 'goal',
-                              title: goal.text,
-                              description:
-                                goal.description ||
-                                'Weekly action step you set to make progress toward your milestones.',
-                              targetWeek: goal.week_number || activeWeekData.week,
-                              status: gStatus,
-                              isDone: gStatus === 'done' || gStatus === 'done_reviewed',
-                              statusLabel: meta.badge,
-                              guideNote: goal.guide_note,
-                              statusHistory: goal.status_history || [],
-                            })
-                          }
-                          className="w-full text-left flex items-start justify-between gap-3 cursor-pointer"
-                        >
-                          <div className="flex items-start gap-3 min-w-0">
-                            <div className="mt-0.5">{renderStatusIcon(gStatus)}</div>
-                            <div className="space-y-0.5 min-w-0">
-                              <span className="text-[16px] font-medium text-ink block">
-                                {goal.text}
-                              </span>
-                              <span className="text-[14px] text-muted block">
-                                {meta.shortMeaning}
-                              </span>
+                        {isEditingThisGoal ? (
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <input
+                              type="text"
+                              value={editingGoalText}
+                              onChange={(e) => setEditingGoalText(e.target.value)}
+                              data-testid={`inline-edit-goal-input-${goal.id}`}
+                              aria-label="Edit goal text"
+                              className="flex-1 px-3 py-2 rounded-lg border border-primary bg-surface text-[15px] text-ink focus:outline-none"
+                              autoFocus
+                            />
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const trimmed = editingGoalText.trim();
+                                  if (trimmed) {
+                                    replaceGoal(goal.id, trimmed);
+                                  }
+                                  setEditingGoalId(null);
+                                }}
+                                data-testid={`inline-save-goal-btn-${goal.id}`}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-white text-[13px] font-semibold cursor-pointer"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Save</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingGoalId(null)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-muted hover:text-ink text-[13px] font-medium cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                <span>Cancel</span>
+                              </button>
                             </div>
                           </div>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid={`layer2-goal-item-${goal.id}`}
+                            onClick={() =>
+                              setDetailItem({
+                                id: goal.id,
+                                kind: 'goal',
+                                title: goal.text,
+                                description:
+                                  goal.description ||
+                                  'Weekly action step you set to make progress toward your milestones.',
+                                targetWeek: goal.week_number || activeWeekData.week,
+                                status: gStatus,
+                                isDone: gStatus === 'done' || gStatus === 'done_reviewed',
+                                statusLabel: meta.badge,
+                                guideNote: goal.guide_note,
+                                statusHistory: goal.status_history || [],
+                              })
+                            }
+                            className="w-full text-left flex items-start justify-between gap-3 cursor-pointer"
+                          >
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className="mt-0.5">{renderStatusIcon(gStatus)}</div>
+                              <div className="space-y-0.5 min-w-0">
+                                <span className="text-[16px] font-medium text-ink block">
+                                  {goal.text}
+                                </span>
+                                <span className="text-[14px] text-muted block">
+                                  {meta.shortMeaning}
+                                </span>
+                              </div>
+                            </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full border text-[14px] font-medium ${meta.pillClasses}`}
-                            >
-                              {meta.badge}
-                            </span>
-                            <ChevronRight className="w-5 h-5 text-muted" />
-                          </div>
-                        </button>
-
-                        {gStatus !== 'done_reviewed' && (
-                          <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-border text-[14px] flex-wrap">
-                            <span className="text-muted mr-1">Status:</span>
-                            {(
-                              [
-                                { code: 'not_yet', label: 'Not yet' },
-                                { code: 'partly', label: 'Partially done' },
-                                { code: 'done', label: 'Done (by you)' },
-                              ] as const
-                            ).map((opt) => (
-                              <button
-                                key={opt.code}
-                                type="button"
-                                onClick={() => updateGoalStatus(goal.id, opt.code)}
-                                className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-                                  gStatus === opt.code
-                                    ? 'bg-primary-soft border-primary text-primary font-medium'
-                                    : 'bg-surface border-border text-muted hover:text-ink'
-                                }`}
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full border text-[14px] font-medium ${meta.pillClasses}`}
                               >
-                                {opt.label}
-                              </button>
-                            ))}
+                                {meta.badge}
+                              </span>
+                              <ChevronRight className="w-5 h-5 text-muted" />
+                            </div>
+                          </button>
+                        )}
+
+                        {!isEditingThisGoal && (
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-border text-[14px] flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingGoalId(goal.id);
+                                setEditingGoalText(goal.text);
+                              }}
+                              data-testid={`inline-edit-goal-btn-${goal.id}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-surface text-ink hover:border-accent hover:text-accent text-[13px] font-medium transition-colors cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Edit goal</span>
+                            </button>
+
+                            {gStatus !== 'done_reviewed' && (
+                              <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                <span className="text-muted mr-1">Status:</span>
+                                {(
+                                  [
+                                    { code: 'not_yet', label: 'Not yet' },
+                                    { code: 'partly', label: 'Partially done' },
+                                    { code: 'done', label: 'Done (by you)' },
+                                  ] as const
+                                ).map((opt) => (
+                                  <button
+                                    key={opt.code}
+                                    type="button"
+                                    onClick={() => updateGoalStatus(goal.id, opt.code)}
+                                    className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
+                                      gStatus === opt.code
+                                        ? 'bg-primary-soft border-primary text-primary font-medium'
+                                        : 'bg-surface border-border text-muted hover:text-ink'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -478,7 +540,9 @@ export const MyPlan: React.FC = () => {
           aria-label="Plan and status guide"
           className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 bg-surface border border-border rounded-[12px] p-4 space-y-4 text-[14px]"
         >
-          <span className="font-semibold text-ink block">Quick guide</span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-soft text-accent text-[12px] font-semibold">
+            Quick guide
+          </span>
 
           <div className="space-y-2.5">
             <div className="flex items-start gap-2">

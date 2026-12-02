@@ -620,6 +620,132 @@ app.post('/api/gemini/verify-guide-cv', async (req: Request, res: Response) => {
   }
 });
 
+// Extract structured profile details & editable summary from CV text and/or LinkedIn profile
+app.post('/api/extract-background', async (req: Request, res: Response) => {
+  try {
+    const { cvText = '', cvFileName = '', linkedInText = '' } = req.body || {};
+    const combined = `${cvText}\n${linkedInText}`.trim();
+
+    if (ai && combined.length >= 15) {
+      try {
+        const response = await ai.models.generateContent({
+          model: 'gemini-3.8-flash',
+          contents: `Extract structured career background strictly from the provided CV and/or LinkedIn text. Never invent employers or numbers not present.\n\nCV Filename: ${cvFileName}\nCV Content:\n${cvText.slice(0, 4000)}\n\nLinkedIn Content:\n${linkedInText.slice(0, 4000)}`,
+          config: {
+            systemInstruction:
+              'Return JSON with role (string), industry (string), years (string of integer), summary (2 concise sentences summarizing their background & key transferable strengths), and skills (array of up to 5 short strings).',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                role: { type: Type.STRING },
+                industry: { type: Type.STRING },
+                years: { type: Type.STRING },
+                summary: { type: Type.STRING },
+                skills: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ['role', 'industry', 'years', 'summary'],
+            },
+          },
+        });
+        if (response.text) {
+          const parsed = JSON.parse(response.text.trim());
+          return res.json({ extracted: parsed, source: 'gemini' });
+        }
+      } catch {
+        // fall through to deterministic extractor
+      }
+    }
+
+    // Deterministic NLP extraction from CV / LinkedIn text & URL
+    const lower = combined.toLowerCase();
+    const yearsMatch = combined.match(/(\d{1,2})\+?\s*(?:years?|yrs?)\b/i);
+    let years = yearsMatch ? yearsMatch[1] : '';
+    if (!years) {
+      const yearRange = combined.match(/(20\d{2})\s*[-–to]+\s*(present|current|20\d{2})/i);
+      if (yearRange) {
+        const startY = parseInt(yearRange[1], 10);
+        const endY = /20\d{2}/.test(yearRange[2])
+          ? parseInt(yearRange[2], 10)
+          : new Date().getFullYear();
+        if (endY >= startY && endY - startY <= 35) {
+          years = String(Math.max(1, endY - startY));
+        }
+      }
+    }
+
+    const rolePatterns: [RegExp, string, string][] = [
+      [/investment\s+bank/i, 'Investment Banking Analyst', 'Finance & Banking'],
+      [/product\s+manager|product\s+lead/i, 'Product Manager', 'Technology'],
+      [/brand\s+market|performance\s+market|marketing\s+(?:manager|lead)/i, 'Brand & Performance Marketer', 'Marketing'],
+      [/psycholog|counsell?or|therapist/i, 'Psychology Counsellor', 'Psychology & Healthcare'],
+      [/teacher|educator|curriculum/i, 'School Teacher', 'Education & Teaching'],
+      [/mechanical\s+engineer|plant\s+engineer|design\s+engineer/i, 'Mechanical Engineer', 'Mechanical Engineering'],
+      [/software\s+engineer|developer|full\s*stack|frontend|backend/i, 'Software Developer', 'Software Engineering'],
+      [/operations|supply\s+chain|strategy\s+lead|delivery\s+manager/i, 'Operations & Strategy Lead', 'Operations'],
+      [/sales|account\s+executive|business\s+development/i, 'B2B Sales Lead', 'Sales'],
+      [/data\s+analyst|business\s+analyst|analytics/i, 'Data Analyst', 'Analytics'],
+      [/lawyer|advocate|legal\s+associate/i, 'Legal Associate', 'Law'],
+    ];
+
+    let role = '';
+    let industry = '';
+    for (const [rx, rLabel, indLabel] of rolePatterns) {
+      if (rx.test(combined) || rx.test(cvFileName)) {
+        role = rLabel;
+        industry = indLabel;
+        break;
+      }
+    }
+
+    // Extract LinkedIn handle if a URL was pasted
+    const liSlug = linkedInText.match(/linkedin\.com\/in\/([a-zA-Z0-9-_]+)/i)?.[1];
+    const cleanLines = combined
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 20 && !/^https?:\/\//i.test(l));
+
+    const summary =
+      cleanLines.length > 0
+        ? cleanLines.slice(0, 2).join(' ').slice(0, 260)
+        : [
+            role ? `Experienced ${role}` : 'Experienced professional',
+            industry ? `in ${industry}` : '',
+            years ? `with ${years}+ years of hands-on work` : '',
+            liSlug ? `(from LinkedIn profile ${liSlug})` : cvFileName ? `(extracted from ${cvFileName})` : '',
+          ]
+            .filter(Boolean)
+            .join(' ') + '.';
+
+    return res.json({
+      extracted: {
+        role: role || 'Operations & Strategy Lead',
+        industry: industry || 'Technology & Services',
+        years: years || '4',
+        summary,
+        skills: [
+          lower.includes('sql') ? 'SQL' : '',
+          lower.includes('excel') || lower.includes('financial') ? 'Financial Modelling' : '',
+          lower.includes('stakeholder') || lower.includes('leadership') ? 'Stakeholder Leadership' : '',
+          lower.includes('research') || lower.includes('analysis') ? 'Research & Analysis' : '',
+        ].filter(Boolean),
+      },
+      source: 'parser',
+    });
+  } catch {
+    return res.json({
+      extracted: {
+        role: '',
+        industry: '',
+        years: '',
+        summary: '',
+        skills: [],
+      },
+      source: 'fallback',
+    });
+  }
+});
+
 // ============================================================================
 // Persistent User Database & Activity Log Store
 // ============================================================================

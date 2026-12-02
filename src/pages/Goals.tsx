@@ -22,6 +22,8 @@ import {
   Clock,
   Flag,
   CheckSquare,
+  Edit3,
+  X,
 } from 'lucide-react';
 
 export const Goals: React.FC = () => {
@@ -31,6 +33,7 @@ export const Goals: React.FC = () => {
     acceptSuggestedGoal,
     dismissSuggestedGoal,
     updateGoalStatus,
+    replaceGoal,
     saveWeeklyGoals,
     addPodPost,
     currentRhythm,
@@ -59,6 +62,8 @@ export const Goals: React.FC = () => {
   const [sharedWinId, setSharedWinId] = useState<string | null>(null);
   const [editingSuggestionId, setEditingSuggestionId] = useState<string | null>(null);
   const [editingSuggestionText, setEditingSuggestionText] = useState('');
+  const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
+  const [editingGoalText, setEditingGoalText] = useState('');
   const [confirmedBanner, setConfirmedBanner] = useState(false);
   const [selectedGoal, setSelectedGoal] = useState<Goal | null>(null);
 
@@ -170,8 +175,8 @@ export const Goals: React.FC = () => {
               data-testid="goals-page-suggestions"
               className="bg-surface border border-border rounded-xl p-5 space-y-3"
             >
-              <div className="flex items-center gap-2 text-sm font-medium text-primary">
-                <Sparkles className="w-4 h-4" />
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent-soft text-accent text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5" />
                 <span>Suggested by {guideFullName}</span>
               </div>
 
@@ -292,115 +297,172 @@ export const Goals: React.FC = () => {
           ) : (
             <div className="bg-surface border border-border rounded-xl p-6 space-y-5">
               <div className="space-y-3">
+                <p className="text-xs text-muted">
+                  Starter and weekly goals can be edited anytime now and updated after your 1:1 call with {guideFullName}.
+                </p>
                 {goals.map((goal) => {
                   const gStatus = resolveGoalStatus(goal);
                   const meta = getStatusMeta(gStatus);
                   const isReviewed = gStatus === 'done_reviewed';
                   const isDoneByUser = gStatus === 'done';
                   const isPartly = gStatus === 'partly';
+                  const isEditingThisGoal = editingGoalId === goal.id;
 
                   return (
                     <div
                       key={goal.id}
                       className="p-4 rounded-xl border border-border flex flex-col gap-3 bg-bg"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedGoal(goal)}
-                        className="flex items-start justify-between gap-3 text-left w-full cursor-pointer group"
-                      >
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div className="mt-0.5">
-                            {isReviewed ? (
-                              <ShieldCheck className="w-5 h-5 text-primary shrink-0" />
-                            ) : isDoneByUser ? (
-                              <CheckCircle className="w-5 h-5 text-success shrink-0" />
-                            ) : isPartly ? (
-                              <Clock className="w-5 h-5 text-warning shrink-0" />
-                            ) : (
-                              <Circle className="w-5 h-5 text-muted shrink-0" />
-                            )}
+                      {isEditingThisGoal ? (
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                          <input
+                            type="text"
+                            value={editingGoalText}
+                            onChange={(e) => setEditingGoalText(e.target.value)}
+                            data-testid={`goals-inline-edit-input-${goal.id}`}
+                            aria-label="Edit goal text"
+                            className="flex-1 px-3 py-2 rounded-lg border border-primary bg-surface text-sm text-ink focus:outline-none"
+                            autoFocus
+                          />
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const trimmed = editingGoalText.trim();
+                                if (trimmed) {
+                                  replaceGoal(goal.id, trimmed);
+                                }
+                                setEditingGoalId(null);
+                              }}
+                              data-testid={`goals-inline-save-btn-${goal.id}`}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Save</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingGoalId(null)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-muted hover:text-ink text-xs font-medium cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>Cancel</span>
+                            </button>
                           </div>
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-base font-medium text-ink group-hover:text-primary transition-colors">
-                                {goal.text}
-                              </span>
-                              {goal.week_number && (
-                                <span className="text-sm text-muted">· Week {goal.week_number}</span>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedGoal(goal)}
+                          className="flex items-start justify-between gap-3 text-left w-full cursor-pointer group"
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className="mt-0.5">
+                              {isReviewed ? (
+                                <ShieldCheck className="w-5 h-5 text-primary shrink-0" />
+                              ) : isDoneByUser ? (
+                                <CheckCircle className="w-5 h-5 text-success shrink-0" />
+                              ) : isPartly ? (
+                                <Clock className="w-5 h-5 text-warning shrink-0" />
+                              ) : (
+                                <Circle className="w-5 h-5 text-muted shrink-0" />
                               )}
                             </div>
-                            <span className="text-sm text-muted block">
-                              {meta.shortMeaning}
-                            </span>
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-base font-medium text-ink group-hover:text-primary transition-colors">
+                                  {goal.text}
+                                </span>
+                                {goal.week_number && (
+                                  <span className="text-sm text-muted">· Week {goal.week_number}</span>
+                                )}
+                              </div>
+                              <span className="text-sm text-muted block">
+                                {meta.shortMeaning}
+                              </span>
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className={`px-2.5 py-0.5 rounded-full border text-sm font-medium ${meta.pillClasses}`}>
-                            {meta.badge}
-                          </span>
-                          <ChevronRight className="w-4 h-4 text-muted shrink-0" />
-                        </div>
-                      </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className={`px-2.5 py-0.5 rounded-full border text-sm font-medium ${meta.pillClasses}`}>
+                              {meta.badge}
+                            </span>
+                            <ChevronRight className="w-4 h-4 text-muted shrink-0" />
+                          </div>
+                        </button>
+                      )}
 
-                      <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-border">
-                        <div>
-                          {podsEnabled && (isDoneByUser || isReviewed) && (
+                      {!isEditingThisGoal && (
+                        <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-border">
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => handleShareWin(goal.text, goal.id)}
-                              className="px-3 py-1 rounded-xl border border-border text-sm font-medium text-primary hover:bg-surface flex items-center gap-1 cursor-pointer"
+                              onClick={() => {
+                                setEditingGoalId(goal.id);
+                                setEditingGoalText(goal.text);
+                              }}
+                              data-testid={`goals-inline-edit-btn-${goal.id}`}
+                              className="px-2.5 py-1 rounded-lg border border-border bg-surface text-xs font-medium text-ink hover:border-accent hover:text-accent flex items-center gap-1 cursor-pointer transition-colors"
                             >
-                              <Share2 className="w-3.5 h-3.5" />
-                              <span>{sharedWinId === goal.id ? 'Shared' : 'Share win'}</span>
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Edit</span>
                             </button>
+                            {podsEnabled && (isDoneByUser || isReviewed) && (
+                              <button
+                                type="button"
+                                onClick={() => handleShareWin(goal.text, goal.id)}
+                                className="px-3 py-1 rounded-xl border border-border text-sm font-medium text-primary hover:bg-surface flex items-center gap-1 cursor-pointer"
+                              >
+                                <Share2 className="w-3.5 h-3.5" />
+                                <span>{sharedWinId === goal.id ? 'Shared' : 'Share win'}</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {isReviewed ? (
+                            <span className="text-sm text-primary font-medium flex items-center gap-1.5">
+                              <ShieldCheck className="w-4 h-4" />
+                              <span>Reviewed by {guideFullName}</span>
+                            </span>
+                          ) : (
+                            <div className="inline-flex items-center rounded-xl p-0.5 bg-surface border border-border">
+                              <button
+                                type="button"
+                                onClick={() => updateGoalStatus(goal.id, 'not_yet')}
+                                className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                                  gStatus === 'not_yet'
+                                    ? 'bg-bg text-ink border border-border'
+                                    : 'text-muted hover:text-ink'
+                                }`}
+                              >
+                                Not yet
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => updateGoalStatus(goal.id, 'partly')}
+                                className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                                  isPartly
+                                    ? 'bg-primary-soft text-primary'
+                                    : 'text-muted hover:text-ink'
+                                }`}
+                              >
+                                Partially done
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => updateGoalStatus(goal.id, 'done')}
+                                className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                                  isDoneByUser
+                                    ? 'bg-primary-soft text-success'
+                                    : 'text-muted hover:text-ink'
+                                }`}
+                              >
+                                Done (by you)
+                              </button>
+                            </div>
                           )}
                         </div>
-
-                        {isReviewed ? (
-                          <span className="text-sm text-primary font-medium flex items-center gap-1.5">
-                            <ShieldCheck className="w-4 h-4" />
-                            <span>Reviewed by {guideFullName}</span>
-                          </span>
-                        ) : (
-                          <div className="inline-flex items-center rounded-xl p-0.5 bg-surface border border-border">
-                            <button
-                              type="button"
-                              onClick={() => updateGoalStatus(goal.id, 'not_yet')}
-                              className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                                gStatus === 'not_yet'
-                                  ? 'bg-bg text-ink border border-border'
-                                  : 'text-muted hover:text-ink'
-                              }`}
-                            >
-                              Not yet
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => updateGoalStatus(goal.id, 'partly')}
-                              className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                                isPartly
-                                  ? 'bg-primary-soft text-primary'
-                                  : 'text-muted hover:text-ink'
-                              }`}
-                            >
-                              Partially done
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => updateGoalStatus(goal.id, 'done')}
-                              className={`px-2.5 py-1 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                                isDoneByUser
-                                  ? 'bg-primary-soft text-success'
-                                  : 'text-muted hover:text-ink'
-                              }`}
-                            >
-                              Done (by you)
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      )}
                     </div>
                   );
                 })}
@@ -427,7 +489,9 @@ export const Goals: React.FC = () => {
           aria-label="Goals and status guide"
           className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 bg-surface border border-border rounded-xl p-4 space-y-4 text-sm"
         >
-          <span className="font-semibold text-ink block">Quick guide</span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-soft text-accent text-xs font-semibold">
+            Quick guide
+          </span>
 
           <div className="space-y-2.5">
             <div className="flex items-start gap-2">

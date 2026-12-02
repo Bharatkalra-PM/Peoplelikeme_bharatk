@@ -461,8 +461,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       {
         id: 'gmsg-1',
         sender: 'guide',
-        senderName: 'Arjun K.', sender_name: 'Arjun K.',
-        text: 'Hi! Excited to be your Career Guide for this 4-week pilot. I have reviewed your story and drafted 5 milestones for us. Letâ€™s review them in our first 30-min call!',
+        senderName: 'Arjun K.',
+        text: 'Hi! Excited to be your Career Guide for this 4-week pilot. Ping me here anytime between calls and I will reply when I get a chance.',
         createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
       },
     ])
@@ -470,27 +470,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const sendGuideMessage = (text: string) => {
     if (!text.trim()) return;
-    const switcherMsg = {
+    const isGuideSender = currentUser?.role === 'guide';
+    const msg = {
       id: `gmsg-${Date.now()}`,
-      sender: 'switcher' as const,
-      senderName: currentUser?.first_name || 'You', sender_name: currentUser?.first_name || 'You',
+      sender: (isGuideSender ? 'guide' : 'switcher') as 'switcher' | 'guide',
+      senderName:
+        currentUser?.full_name ||
+        `${currentUser?.first_name || 'You'} ${currentUser?.last_initial || ''}`.trim(),
       text: text.trim(),
       createdAt: new Date().toISOString(),
     };
-    const matchedGuide =
-      combinedGuidesList.find((g) => g.profile.id === currentRhythm?.guide_id) ||
-      combinedGuidesList[0];
-    const guideName = `${matchedGuide.profile.first_name} ${matchedGuide.profile.last_initial}`;
-    const autoReply = {
-      id: `gmsg-${Date.now() + 1}`,
-      sender: 'guide' as const,
-      senderName: guideName, sender_name: guideName,
-      text: `Thanks for sharing that! I've noted it for our 1:1 session and updated your Week ${
-        currentRhythm?.week || 1
-      } focus areas.`,
-      createdAt: new Date(Date.now() + 1000).toISOString(),
-    };
-    setGuideMessages((prev) => [...prev, switcherMsg, autoReply]);
+    setGuideMessages((prev) => [...prev, msg]);
   };
 
   // Career Guide Applications & Ratings
@@ -589,6 +579,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentRhythm,
         sprintPlan,
         sessions,
+        guideMessages,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
     } catch (e) {
@@ -618,6 +609,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     currentRhythm,
     sprintPlan,
     sessions,
+    guideMessages,
   ]);
 
   // Automatic week rollover check from start_date
@@ -837,10 +829,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const triedText = storyAnswers?.tried_so_far?.answer || backgroundInfo.cvText || '';
       const milestones = draftPersonalMilestones(moveProf, { triedSoFar: triedText });
       const week1Goals = [
-        'Confirm the first Career Guide conversation',
-        'Set this week’s goals',
-        'Draft 3 transferable impact stories from your current role',
+        'Confirm the first Career Guide conversation & 4-week plan',
+        'List 3 transferable wins from your current role',
+        'Bring 2 questions for your Career Guide',
       ];
+      setGoals((prev) =>
+        prev.length > 0
+          ? prev
+          : week1Goals.map((text, idx) => ({
+              id: `goal-starter-${Date.now()}-${idx}`,
+              user_id: currentUser.id,
+              week_start: new Date().toISOString().split('T')[0],
+              week_number: 1,
+              text,
+              description:
+                'Starter goal — edit or update anytime now, and refine together in your first 1:1 call.',
+              status: 'not_yet',
+              updated_at: new Date().toISOString(),
+            }))
+      );
       setSprintPlan({
         id: `plan-${Date.now()}`,
         switcher_id: currentUser.id,

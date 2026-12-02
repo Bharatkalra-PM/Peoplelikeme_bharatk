@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   Clock,
   Check,
+  Trash2,
+  Send,
 } from 'lucide-react';
 
 interface MergedPromptConfig {
@@ -26,7 +28,6 @@ interface MergedPromptConfig {
   placeholder: string;
 }
 
-// Includes all 7 pilot move starting & target fields (Section 4 requirement)
 const MERGED_PROMPTS: MergedPromptConfig[] = [
   {
     key: 'where_from_to',
@@ -125,6 +126,11 @@ const CHIP_TO_FIELD: Record<string, string> = {
   'Mechanical Engineering': 'Mechanical Engineering',
 };
 
+interface VoicePreviewDraft {
+  transcript: string;
+  audioUrl?: string;
+}
+
 export const Story: React.FC = () => {
   const { storyAnswers, saveStoryAnswer, setDetailChips } = useApp();
   const navigate = useNavigate();
@@ -143,16 +149,19 @@ export const Story: React.FC = () => {
     tried_so_far: storyAnswers.tried_so_far?.answer || '',
   });
 
+  // Voice preview state per prompt (shows recorded transcript + audio playback before publishing)
+  const [voiceDrafts, setVoiceDrafts] = useState<Record<string, VoicePreviewDraft | null>>({});
   const [activeVoicePrompt, setActiveVoicePrompt] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [transcribingKey, setTranscribingKey] = useState<string | null>(null);
-  const [recordedSuccessKey, setRecordedSuccessKey] = useState<string | null>(null);
+  const [publishedSuccessKey, setPublishedSuccessKey] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recognitionRef = useRef<any>(null);
+  const liveTranscriptRef = useRef<string>('');
   const timerRef = useRef<any>(null);
 
   useEffect(() => {
@@ -248,11 +257,12 @@ export const Story: React.FC = () => {
       setVoiceError(null);
       setActiveVoicePrompt(promptKey);
       setIsRecording(true);
-      setRecordedSuccessKey(null);
+      setPublishedSuccessKey(null);
+      liveTranscriptRef.current = '';
+      setVoiceDrafts((prev) => ({ ...prev, [promptKey]: { transcript: '' } }));
 
       const SpeechRecognition =
         (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      const initialText = localNotes[promptKey] ? `${localNotes[promptKey].trim()} ` : '';
 
       if (SpeechRecognition) {
         try {
@@ -267,8 +277,12 @@ export const Story: React.FC = () => {
             for (let i = 0; i < event.results.length; i++) {
               sessionTranscript += event.results[i][0].transcript + ' ';
             }
-            const updated = `${initialText}${sessionTranscript}`.trim();
-            setLocalNotes((prev) => ({ ...prev, [promptKey]: updated }));
+            const clean = sessionTranscript.trim();
+            liveTranscriptRef.current = clean;
+            setVoiceDrafts((prev) => ({
+              ...prev,
+              [promptKey]: { ...(prev[promptKey] || {}), transcript: clean },
+            }));
           };
           recognition.start();
         } catch {
@@ -289,26 +303,38 @@ export const Story: React.FC = () => {
 
       mediaRecorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
-        const currentAns = localNotes[promptKey];
-        if (!currentAns || currentAns === initialText.trim()) {
-          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioUrl = URL.createObjectURL(audioBlob);
+
+        if (!liveTranscriptRef.current) {
           setTranscribingKey(promptKey);
           const reader = new FileReader();
           reader.readAsDataURL(audioBlob);
           reader.onloadend = async () => {
             const base64Data = (reader.result as string)?.split(',')[1];
+            let transcript = '';
             if (base64Data) {
-              const transcript = await transcribeVoiceAudio(base64Data);
-              if (transcript) {
-                const combined = `${initialText}${transcript}`.trim();
-                setLocalNotes((prev) => ({ ...prev, [promptKey]: combined }));
-              }
+              transcript = (await transcribeVoiceAudio(base64Data)) || '';
             }
+            setVoiceDrafts((prev) => ({
+              ...prev,
+              [promptKey]: {
+                transcript:
+                  transcript ||
+                  'Voice recording captured — review or type a quick note here, then click Publish.',
+                audioUrl,
+              },
+            }));
             setTranscribingKey(null);
-            setRecordedSuccessKey(promptKey);
           };
         } else {
-          setRecordedSuccessKey(promptKey);
+          setVoiceDrafts((prev) => ({
+            ...prev,
+            [promptKey]: {
+              transcript: liveTranscriptRef.current,
+              audioUrl,
+            },
+          }));
         }
         setActiveVoicePrompt(null);
       };
@@ -318,7 +344,7 @@ export const Story: React.FC = () => {
       setIsRecording(false);
       setActiveVoicePrompt(null);
       setVoiceError(
-        'Microphone access was unavailable. You can tap options above or type below.'
+        'Microphone access was unavailable. You can tap options above or type directly in the text box.'
       );
     }
   };
@@ -333,6 +359,24 @@ export const Story: React.FC = () => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
     }
+  };
+
+  const publishVoiceDraft = (promptKey: string) => {
+    const draft = voiceDrafts[promptKey];
+    if (!draft?.transcript?.trim()) return;
+    setLocalNotes((prev) => {
+      const existing = (prev[promptKey] || '').trim();
+      const combined = existing
+        ? `${existing} ${draft.transcript.trim()}`
+        : draft.transcript.trim();
+      return { ...prev, [promptKey]: combined };
+    });
+    setVoiceDrafts((prev) => ({ ...prev, [promptKey]: null }));
+    setPublishedSuccessKey(promptKey);
+  };
+
+  const discardVoiceDraft = (promptKey: string) => {
+    setVoiceDrafts((prev) => ({ ...prev, [promptKey]: null }));
   };
 
   const handleContinue = () => {
@@ -353,15 +397,15 @@ export const Story: React.FC = () => {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-soft text-primary text-sm font-medium">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-soft text-accent text-sm font-medium">
               <Clock className="w-4 h-4" />
-              <span>About 3 minutes · Tap options or add a note</span>
+              <span>About 3 minutes · Tap options, type, or record a voice note</span>
             </div>
             <h1 className="text-[28px] leading-tight font-semibold text-ink">
               Your story in 3 quick steps
             </h1>
             <p className="text-base text-muted">
-              Tap the options that fit you best across any field. Add optional notes or skip any question.
+              Tap the options that fit you best across any field. Add optional details or voice notes right beside each text box.
             </p>
           </div>
           <button
@@ -383,7 +427,8 @@ export const Story: React.FC = () => {
           {MERGED_PROMPTS.map((prompt) => {
             const isThisPromptRecording = activeVoicePrompt === prompt.key && isRecording;
             const isThisPromptTranscribing = transcribingKey === prompt.key;
-            const hasSuccessFeedback = recordedSuccessKey === prompt.key;
+            const draft = voiceDrafts[prompt.key];
+            const hasPublishedFeedback = publishedSuccessKey === prompt.key;
 
             return (
               <div
@@ -391,55 +436,16 @@ export const Story: React.FC = () => {
                 data-testid={`story-prompt-${prompt.key}`}
                 className="bg-surface border border-border rounded-xl p-6 space-y-4"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <h2 className="text-base font-semibold text-ink">
-                      {prompt.title}
-                    </h2>
-                    <p className="text-sm text-muted">
-                      {prompt.helper}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      isThisPromptRecording
-                        ? stopRecording()
-                        : startRecording(prompt.key)
-                    }
-                    disabled={isThisPromptTranscribing}
-                    className={`shrink-0 px-3 py-1.5 rounded-xl text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
-                      isThisPromptRecording
-                        ? 'bg-danger text-white'
-                        : 'border border-border bg-bg hover:bg-surface text-ink'
-                    }`}
-                  >
-                    {isThisPromptTranscribing ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Transcribing...</span>
-                      </>
-                    ) : isThisPromptRecording ? (
-                      <>
-                        <MicOff className="w-4 h-4" />
-                        <span>Stop ({formatTimer(recordingSeconds)})</span>
-                      </>
-                    ) : (
-                      <>
-                        <Mic className="w-4 h-4 text-primary" />
-                        <span>Voice</span>
-                      </>
-                    )}
-                  </button>
+                <div className="space-y-1">
+                  <h2 className="text-base font-semibold text-ink">{prompt.title}</h2>
+                  <p className="text-sm text-muted">{prompt.helper}</p>
                 </div>
 
+                {/* Tap-to-select chips */}
                 <div className="space-y-3">
                   {prompt.groups.map((grp) => (
                     <div key={grp.groupKey} className="space-y-2">
-                      <span className="text-sm font-medium text-muted block">
-                        {grp.label}
-                      </span>
+                      <span className="text-sm font-medium text-muted block">{grp.label}</span>
                       <div className="flex flex-wrap gap-2">
                         {grp.options.map((opt) => {
                           const isSelected = (selectedChips[grp.groupKey] || []).includes(opt);
@@ -464,20 +470,121 @@ export const Story: React.FC = () => {
                   ))}
                 </div>
 
-                {hasSuccessFeedback && !isThisPromptRecording && (
-                  <div className="p-2.5 rounded-xl bg-bg border border-border flex items-center gap-2 text-sm text-success">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Voice note added below.</span>
-                  </div>
-                )}
+                {/* Text Box WITH Voice Button anchored right next to it */}
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label
+                      htmlFor={`prompt-${prompt.key}`}
+                      className="text-sm font-medium text-ink"
+                    >
+                      Optional details (type or record voice note)
+                    </label>
 
-                <div className="space-y-1.5 pt-1">
-                  <label
-                    htmlFor={`prompt-${prompt.key}`}
-                    className="text-sm font-medium text-muted"
-                  >
-                    Optional details (text or voice)
-                  </label>
+                    <button
+                      type="button"
+                      data-testid={`voice-record-btn-${prompt.key}`}
+                      onClick={() =>
+                        isThisPromptRecording ? stopRecording() : startRecording(prompt.key)
+                      }
+                      disabled={isThisPromptTranscribing}
+                      className={`px-3 py-1.5 rounded-xl text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        isThisPromptRecording
+                          ? 'bg-danger text-white'
+                          : 'bg-accent-soft border border-accent/30 text-accent hover:opacity-90'
+                      }`}
+                    >
+                      {isThisPromptTranscribing ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Transcribing...</span>
+                        </>
+                      ) : isThisPromptRecording ? (
+                        <>
+                          <MicOff className="w-4 h-4" />
+                          <span>Stop ({formatTimer(recordingSeconds)})</span>
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="w-4 h-4" />
+                          <span>Record voice note</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Voice Recording Live / Preview Box with Publish & Discard */}
+                  {(isThisPromptRecording || draft) && (
+                    <div
+                      data-testid={`voice-preview-box-${prompt.key}`}
+                      className="p-4 rounded-xl bg-accent-soft border border-accent/30 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-accent flex items-center gap-1.5">
+                          <Mic className="w-4 h-4" />
+                          <span>
+                            {isThisPromptRecording
+                              ? `Recording live (${formatTimer(recordingSeconds)})...`
+                              : 'Voice note preview — review & publish'}
+                          </span>
+                        </span>
+                      </div>
+
+                      {draft?.audioUrl && !isThisPromptRecording && (
+                        <audio controls src={draft.audioUrl} className="w-full h-9" />
+                      )}
+
+                      <textarea
+                        rows={2}
+                        value={draft?.transcript || ''}
+                        onChange={(e) =>
+                          setVoiceDrafts((prev) => ({
+                            ...prev,
+                            [prompt.key]: {
+                              ...(prev[prompt.key] || {}),
+                              transcript: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder={
+                          isThisPromptRecording
+                            ? 'Listening... your spoken words will appear here for review.'
+                            : 'Edit your transcribed voice note before publishing...'
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-bg text-ink text-sm resize-y"
+                      />
+
+                      {!isThisPromptRecording && (
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => discardVoiceDraft(prompt.key)}
+                            className="px-3 py-1.5 rounded-xl border border-border bg-bg text-sm font-medium text-muted hover:text-danger flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                            <span>Discard</span>
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`voice-publish-btn-${prompt.key}`}
+                            onClick={() => publishVoiceDraft(prompt.key)}
+                            disabled={!draft?.transcript?.trim()}
+                            className="px-4 py-1.5 rounded-xl bg-primary text-white text-sm font-medium flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                          >
+                            <Send className="w-4 h-4" />
+                            <span>Publish to note</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {hasPublishedFeedback && !isThisPromptRecording && (
+                    <div className="p-2.5 rounded-xl bg-bg border border-border flex items-center gap-2 text-sm text-success">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Voice note published into your details below.</span>
+                    </div>
+                  )}
+
                   <textarea
                     id={`prompt-${prompt.key}`}
                     value={localNotes[prompt.key] || ''}

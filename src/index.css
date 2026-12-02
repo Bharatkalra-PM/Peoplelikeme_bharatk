@@ -9,6 +9,9 @@
   --color-muted: #5F5B6E;
   --color-primary: #5B4BDB;
   --color-primary-soft: #EEEBFC;
+  /* Complementary light Mist-Teal accent for calm visual contrast with Lavender */
+  --color-accent: #0E8A7D;
+  --color-accent-soft: #E9F7F5;
   --color-success: #1F8A5B;
   --color-warning: #B26A00;
   --color-danger: #C4372B;
@@ -22,6 +25,8 @@
   --color-muted: #A9A4B8;
   --color-primary: #9D92F2;
   --color-primary-soft: #262142;
+  --color-accent: #52C7B8;
+  --color-accent-soft: #132B2A;
   --color-success: #4CC38A;
   --color-warning: #F0B35B;
   --color-danger: #F07A6F;
@@ -37,6 +42,8 @@
   --color-muted: var(--color-muted);
   --color-primary: var(--color-primary);
   --color-primary-soft: var(--color-primary-soft);
+  --color-accent: var(--color-accent);
+  --color-accent-soft: var(--color-accent-soft);
   --color-success: var(--color-success);
   --color-warning: var(--color-warning);
   --color-danger: var(--color-danger);

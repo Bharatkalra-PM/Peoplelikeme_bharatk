@@ -190,7 +190,7 @@ export const Home: React.FC = () => {
             data-testid="day-one-plan-empty-state"
             className="bg-surface border border-border rounded-[12px] p-6 flex items-center gap-4"
           >
-            <div className="w-11 h-11 rounded-[12px] bg-primary-soft text-primary flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-[12px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
               <Compass className="w-5 h-5" />
             </div>
             <p className="text-[16px] text-muted">
@@ -216,16 +216,20 @@ export const Home: React.FC = () => {
               <p className="text-[16px] font-semibold text-ink truncate">
                 Next call with {matchedGuide.first_name} {matchedGuide.last_initial}
               </p>
-              <p className="text-[14px] text-muted truncate">
-                {currentRhythm?.guide_slot ||
-                  new Date(nextSession.starts_at).toLocaleDateString('en-US', {
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}{' '}
-                · 30 min
+              <p className="text-[14px] text-muted flex items-center gap-2 flex-wrap">
+                <span>
+                  {currentRhythm?.guide_slot ||
+                    new Date(nextSession.starts_at).toLocaleDateString('en-US', {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                </span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[12px] font-medium">
+                  30 min
+                </span>
               </p>
             </div>
           </div>

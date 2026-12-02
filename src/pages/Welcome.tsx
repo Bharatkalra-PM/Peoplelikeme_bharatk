@@ -149,8 +149,8 @@ export const Welcome: React.FC = () => {
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Minimalist, Catchy Value Proposition */}
           <div className="lg:col-span-6 space-y-6 text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-soft text-sm font-medium text-primary">
-              <span className="w-2 h-2 rounded-full bg-primary" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-accent-soft text-sm font-medium text-accent">
+              <span className="w-2 h-2 rounded-full bg-accent" />
               <span>Free 4-week 1:1 mentorship pilot</span>
             </div>
 
@@ -491,7 +491,7 @@ export const Welcome: React.FC = () => {
                   to="/signup?mode=signup"
                   className="p-3.5 rounded-xl bg-bg border border-border hover:border-primary/60 transition-colors flex items-center gap-3 group"
                 >
-                  <div className="w-9 h-9 rounded-lg bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-accent-soft text-accent flex items-center justify-center shrink-0">
                     <Icon className="w-5 h-5" />
                   </div>
                   <div className="min-w-0 flex-1">

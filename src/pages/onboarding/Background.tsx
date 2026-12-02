@@ -2,7 +2,29 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
-import { ArrowLeft, ArrowRight, FileText, Upload, Check, Linkedin, Edit3 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  FileText,
+  Upload,
+  Check,
+  Linkedin,
+  Edit3,
+  Sparkles,
+  Loader2,
+} from 'lucide-react';
+
+function extractReadableTextFromBinary(raw: string): string {
+  // Pull printable ASCII sentences/lines from PDF or DOCX text streams when possible
+  const matches = raw.match(/[A-Za-z0-9][A-Za-z0-9 ,.&()/@:+-]{12,}/g) || [];
+  const filtered = matches.filter(
+    (m) =>
+      !/^(obj|endobj|stream|endstream|xref|trailer|PDF-|FlateDecode|FontDescriptor)/i.test(
+        m.trim()
+      )
+  );
+  return filtered.slice(0, 60).join('\n').slice(0, 4500);
+}
 
 export const Background: React.FC = () => {
   const { backgroundInfo, setBackgroundInfo, setDetailChips } = useApp();
@@ -16,33 +38,81 @@ export const Background: React.FC = () => {
   const [manualYears, setManualYears] = useState(backgroundInfo.manualYears || '');
   const [manualSummary, setManualSummary] = useState(backgroundInfo.manualSummary || '');
   const [fileReadStatus, setFileReadStatus] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extractedBanner, setExtractedBanner] = useState<string | null>(null);
+
+  const runExtraction = async (
+    nextCvText: string,
+    nextCvFileName: string,
+    nextLinkedInText: string
+  ) => {
+    if (!nextCvText.trim() && !nextCvFileName.trim() && !nextLinkedInText.trim()) return;
+    setExtracting(true);
+    setExtractedBanner(null);
+    try {
+      const res = await fetch('/api/extract-background', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cvText: nextCvText,
+          cvFileName: nextCvFileName,
+          linkedInText: nextLinkedInText,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const ext = data.extracted || {};
+        if (ext.role) setManualRole(ext.role);
+        if (ext.industry) setManualIndustry(ext.industry);
+        if (ext.years) setManualYears(String(ext.years));
+        if (ext.summary) setManualSummary(ext.summary);
+        setExtractedBanner(
+          'Extracted details from your CV / LinkedIn into the editable profile summary below. Review or update anything before continuing.'
+        );
+      }
+    } catch {
+      // Client-side fallback if offline
+      const combined = `${nextCvText} ${nextLinkedInText}`;
+      const yrs = combined.match(/(\d{1,2})\+?\s*(?:years?|yrs?)/i)?.[1] || '4';
+      if (!manualYears) setManualYears(yrs);
+      if (!manualSummary) {
+        setManualSummary(
+          combined.trim().slice(0, 220) ||
+            `Background uploaded (${nextCvFileName || 'LinkedIn profile'}).`
+        );
+      }
+      setExtractedBanner(
+        'Prefilled editable summary from your uploaded details. Feel free to refine below.'
+      );
+    } finally {
+      setExtracting(false);
+    }
+  };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setCvFileName(file.name);
-    setFileReadStatus('Reading file content...');
+    setFileReadStatus('Reading & extracting details from your CV...');
 
     const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = (event.target?.result as string) || '';
-      setCvText(text.slice(0, 5000));
-      setFileReadStatus(`Uploaded ${file.name} successfully`);
+    reader.onload = async (event) => {
+      const raw = (event.target?.result as string) || '';
+      const isPlain =
+        file.type === 'text/plain' || file.name.endsWith('.txt') || file.name.endsWith('.md');
+      const extractedText = isPlain
+        ? raw.slice(0, 5000)
+        : extractReadableTextFromBinary(raw) || `Uploaded CV: ${file.name}`;
+      setCvText(extractedText);
+      setFileReadStatus(`Uploaded ${file.name} — details extracted below`);
+      await runExtraction(extractedText, file.name, linkedInText);
     };
     reader.onerror = () => {
-      setFileReadStatus("We couldn't read this file directly. You can paste or fill in below.");
+      setFileReadStatus("We couldn't read this file directly. Paste text or fill in below.");
     };
 
-    if (file.type === 'text/plain' || file.name.endsWith('.txt') || file.name.endsWith('.md')) {
-      reader.readAsText(file);
-    } else {
-      setTimeout(() => {
-        const simulatedCvSummary = `Resume: ${file.name}\nBackground: 5 years experience. Prepared CV for career move.`;
-        setCvText(simulatedCvSummary);
-        setFileReadStatus(`Parsed ${file.name} successfully`);
-      }, 300);
-    }
+    reader.readAsText(file);
   };
 
   const handleContinue = () => {
@@ -71,7 +141,9 @@ export const Background: React.FC = () => {
         ...prev,
         from_role: manualRole || prev.from_role,
         from_field: manualIndustry || prev.from_field,
-        years_experience: manualYears ? parseInt(manualYears) || prev.years_experience : prev.years_experience,
+        years_experience: manualYears
+          ? parseInt(manualYears, 10) || prev.years_experience
+          : prev.years_experience,
       }));
     }
 
@@ -88,15 +160,16 @@ export const Background: React.FC = () => {
             Your background
           </h1>
           <p className="text-base text-muted">
-            Upload a CV (PDF), paste your LinkedIn profile, or fill in your background manually.
+            Upload your CV or paste your LinkedIn profile — we&apos;ll extract your role, experience, and an editable summary automatically.
           </p>
         </div>
 
         <div className="space-y-4">
+          {/* 1. CV Upload */}
           <div className="bg-surface border border-border rounded-xl p-6 space-y-4">
             <h2 className="text-base font-semibold text-ink flex items-center gap-2">
               <Upload className="w-5 h-5 text-primary" />
-              1. Upload a CV (PDF)
+              1. Upload a CV (PDF / DOCX / TXT)
             </h2>
 
             <label
@@ -106,53 +179,91 @@ export const Background: React.FC = () => {
               <input
                 id="cv-upload"
                 type="file"
-                accept=".pdf,.doc,.docx,.txt"
+                accept=".pdf,.doc,.docx,.txt,.md"
                 onChange={handleFileUpload}
                 className="hidden"
               />
-              <FileText className="w-6 h-6 text-muted mb-2" />
+              <FileText className="w-6 h-6 text-primary mb-2" />
               <p className="text-sm font-medium text-ink">
-                {cvFileName ? cvFileName : 'Drop your CV (PDF) here, or browse'}
+                {cvFileName ? cvFileName : 'Drop your CV here, or browse'}
               </p>
               <p className="text-sm text-muted mt-1">
-                PDF, Word, or plain text up to 10 MB
+                PDF, Word, or plain text · Auto-extracts role, industry &amp; summary
               </p>
             </label>
 
             {fileReadStatus && (
-              <p className="text-sm text-success flex items-center gap-1.5">
+              <p className="text-sm text-accent font-medium flex items-center gap-1.5">
                 <Check className="w-4 h-4" />
                 {fileReadStatus}
               </p>
             )}
           </div>
 
+          {/* 2. LinkedIn Paste + Extract Button */}
           <div className="bg-surface border border-border rounded-xl p-6 space-y-3">
-            <h2 className="text-base font-semibold text-ink flex items-center gap-2">
-              <Linkedin className="w-5 h-5 text-primary" />
-              2. Or paste a LinkedIn profile
-            </h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+                <Linkedin className="w-5 h-5 text-accent" />
+                2. Or paste your LinkedIn profile / About text
+              </h2>
+              <button
+                type="button"
+                data-testid="extract-background-btn"
+                disabled={extracting || (!cvText.trim() && !cvFileName && !linkedInText.trim())}
+                onClick={() => runExtraction(cvText, cvFileName, linkedInText)}
+                className="px-3.5 py-1.5 rounded-xl bg-accent-soft border border-accent/30 text-accent text-sm font-medium flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                {extracting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Extracting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    <span>Extract into profile</span>
+                  </>
+                )}
+              </button>
+            </div>
+
             <textarea
+              data-testid="linkedin-paste-input"
               value={linkedInText}
               onChange={(e) => setLinkedInText(e.target.value)}
-              placeholder="Paste your LinkedIn 'About' section, past job titles, or profile link..."
+              placeholder="Paste your LinkedIn 'About' section, past job titles, or profile link (e.g. 5 years in Brand Marketing leading consumer launches)..."
               rows={3}
               className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-bg text-ink placeholder:text-muted/60 text-sm resize-y"
             />
           </div>
 
+          {/* 3. Pre-filled Editable Summary & Fields */}
           <div className="bg-surface border border-border rounded-xl p-6 space-y-4">
-            <h2 className="text-base font-semibold text-ink flex items-center gap-2">
-              <Edit3 className="w-5 h-5 text-primary" />
-              3. Or fill in manually
-            </h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+                <Edit3 className="w-5 h-5 text-primary" />
+                3. Extracted &amp; Editable Profile Summary
+              </h2>
+              <span className="text-sm text-muted">Edit any field anytime</span>
+            </div>
+
+            {extractedBanner && (
+              <div
+                data-testid="background-extracted-banner"
+                className="p-3.5 rounded-xl bg-accent-soft border border-accent/30 text-sm text-accent flex items-start gap-2"
+              >
+                <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{extractedBanner}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
               <div className="space-y-1">
-                <label className="font-medium text-muted">
-                  Current / recent role
-                </label>
+                <label className="font-medium text-muted">Current / recent role</label>
                 <input
                   type="text"
+                  data-testid="bg-role-input"
                   value={manualRole}
                   onChange={(e) => setManualRole(e.target.value)}
                   placeholder="e.g. Brand Marketer, Counsellor"
@@ -160,11 +271,10 @@ export const Background: React.FC = () => {
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-muted">
-                  Industry / field
-                </label>
+                <label className="font-medium text-muted">Industry / field</label>
                 <input
                   type="text"
+                  data-testid="bg-industry-input"
                   value={manualIndustry}
                   onChange={(e) => setManualIndustry(e.target.value)}
                   placeholder="e.g. Marketing, Psychology, Teaching"
@@ -172,11 +282,10 @@ export const Background: React.FC = () => {
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-muted">
-                  Years of experience
-                </label>
+                <label className="font-medium text-muted">Years of experience</label>
                 <input
                   type="number"
+                  data-testid="bg-years-input"
                   min={0}
                   max={45}
                   value={manualYears}
@@ -187,14 +296,15 @@ export const Background: React.FC = () => {
               </div>
               <div className="space-y-1 sm:col-span-3">
                 <label className="font-medium text-muted">
-                  Key highlights or background notes
+                  Pre-filled summary (editable)
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
+                  data-testid="bg-summary-input"
                   value={manualSummary}
                   onChange={(e) => setManualSummary(e.target.value)}
-                  placeholder="e.g. Managed performance campaigns and financial forecasts; moving into investment banking"
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-bg text-sm text-ink"
+                  placeholder="Auto-filled from your CV or LinkedIn — or type a 1–2 line summary of your experience."
+                  className="w-full px-3 py-2 rounded-xl border border-border bg-bg text-sm text-ink resize-y"
                 />
               </div>
             </div>
